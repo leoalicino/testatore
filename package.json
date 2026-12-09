@@ -1,0 +1,9 @@
+{
+  "name": "testatore",
+  "private": true,
+  "type": "module",
+  "description": "Runtime dependencies for the testatore skill scripts",
+  "dependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testatore · report</title>
+<style>
+:root{
+  --bg:#f6f5f2; --paper:#fff; --ink:#1c1b19; --mute:#6b6862; --line:#e4e1da;
+  --crit:#b3261e; --crit-bg:#fbe9e7; --high:#c25e00; --high-bg:#fdf0e1;
+  --med:#8a6d00; --med-bg:#fbf5dc; --low:#5b6470; --low-bg:#eef0f3;
+  --accent:#1f4fd1; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 120px}
+header.rep{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:20px}
+header.rep h1{margin:0;font-size:26px;letter-spacing:-.01em}
+.meta{color:var(--mute);font-size:13px}
+.code{font-family:var(--mono);font-weight:600;font-size:13px;letter-spacing:.02em}
+.sev{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.sev::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.sev.critico{color:var(--crit);background:var(--crit-bg)} .sev.alto{color:var(--high);background:var(--high-bg)}
+.sev.medio{color:var(--med);background:var(--med-bg)} .sev.basso{color:var(--low);background:var(--low-bg)}
+.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:1px 6px;background:#fff}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+.matrix{width:100%;border-collapse:separate;border-spacing:0;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:28px}
+.matrix th,.matrix td{padding:12px 16px;text-align:center;border-bottom:1px solid var(--line)}
+.matrix th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600;background:#fbfaf8}
+.matrix td:first-child,.matrix th:first-child{text-align:left}
+.matrix tr:last-child td{border-bottom:0;font-weight:700;background:#fbfaf8}
+.matrix .n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.matrix .n.z{color:#cbc7bf;font-weight:400}
+.matrix .critico .n:not(.z){color:var(--crit)} .matrix .alto .n:not(.z){color:var(--high)} .matrix .medio .n:not(.z){color:var(--med)}
+.matrix .codes{display:block;font-family:var(--mono);font-size:11px;color:var(--mute);margin-top:2px}
+.secname{font-weight:600} .secname small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:36px 0 12px;display:flex;align-items:center;gap:10px}
+h2.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+.card{display:grid;grid-template-columns:44px 380px 1fr;background:var(--paper);border:1px solid var(--line);border-radius:10px;margin-bottom:14px;overflow:hidden}
+.card.sel{outline:2px solid var(--accent);outline-offset:-1px}
+.card .pick{display:flex;justify-content:center;padding-top:20px;border-right:1px solid var(--line);background:#fbfaf8}
+.card .proof{background:#f1efea;padding:14px;border-right:1px solid var(--line)}
+.card .proof img{width:100%;height:auto;display:block;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:zoom-in}
+.card .proof .look{font-size:12.5px;margin-top:8px;color:var(--ink);background:#fff;border-left:3px solid #e0115f;padding:6px 8px;border-radius:0 4px 4px 0}
+.card .proof .none{font-size:13px;color:var(--mute);padding:20px 0}
+.card .body{padding:16px 20px}
+.card .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.card h3{margin:0 0 10px;font-size:17px;line-height:1.35}
+.card.lite{grid-template-columns:44px 1fr} .card.lite .pick{padding-top:14px} .card.lite .body{padding:12px 20px}
+.card.lite h3{font-size:15px;margin:0} .card.lite .meta a{font-family:var(--mono);color:var(--accent);cursor:zoom-in}
+dl.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;margin:0;font-size:13.5px}
+dl.kv dt{color:var(--mute)} dl.kv dd{margin:0}
+.ev{margin-top:10px;font-family:var(--mono);font-size:12px;background:#1c1b19;color:#e8e6e1;border-radius:6px;padding:10px 12px;white-space:pre-wrap;overflow:auto}
+.verdict{border-radius:10px;padding:16px 20px;margin-bottom:16px;font-size:16px;font-weight:600;display:flex;gap:12px;align-items:center}
+.verdict.no{background:var(--crit-bg);color:var(--crit)} .verdict.warn{background:var(--med-bg);color:var(--med)} .verdict.ok{background:#e3f3e6;color:#1b7a3a}
+.verdict small{display:block;font-weight:400;font-size:13px;color:var(--ink);opacity:.75}
+.urgent{background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--crit);border-radius:10px;padding:14px 20px;margin-bottom:20px}
+.urgent .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.urgent .head b{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.urgent .head button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+.urgent ol{margin:0;padding-left:0;list-style:none;display:grid;gap:6px}
+.urgent li{display:flex;gap:10px;align-items:baseline;font-size:14px}
+.urgent a{color:inherit;text-decoration:none} .urgent a:hover{text-decoration:underline}
+.matrix .codes a{color:inherit;text-decoration:none} .matrix .codes a:hover{color:var(--accent)}
+details.more{margin-top:8px} details.more summary{cursor:pointer;color:var(--mute);font-size:13px;padding:8px 0}
+details.side-box{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 20px;margin-top:12px;font-size:14px}
+details.side-box summary{cursor:pointer;font-weight:600;font-size:14px}
+details.side-box ul{margin:8px 0;padding-left:20px}
+.card{scroll-margin-top:16px}
+.side{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 20px;font-size:14px}
+.side ul{margin:6px 0;padding-left:20px}
+.empty{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--mute)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.06);padding:12px 24px;display:flex;align-items:center;gap:16px;z-index:30}
+.bar .cnt{font-weight:600}
+.bar .list{font-family:var(--mono);font-size:12.5px;color:var(--mute);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar button{font:inherit;font-weight:600;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
+.bar button:disabled{background:#c9cfdc;cursor:default}
+.bar .ok{color:#1b7a3a;font-size:13px;font-weight:600}
+.zoom{position:fixed;inset:0;z-index:50;background:rgba(20,19,17,.85);display:none;align-items:center;justify-content:center;padding:32px;cursor:zoom-out}
+.zoom.on{display:flex}
+.zoom figure{margin:0;max-width:94vw}
+.zoom img{max-width:94vw;max-height:84vh;display:block;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.4);background:#fff}
+.zoom figcaption{color:#e8e6e1;font-size:13px;margin-top:10px;display:flex;justify-content:space-between;gap:16px}
+@media (max-width:900px){.card{grid-template-columns:44px 1fr}.card .proof{grid-column:2;border-right:0;border-bottom:1px solid var(--line)}.card .body{grid-column:2}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="rep">
+    <div><div class="meta" id="ticket"></div><h1 id="title"></h1></div>
+    <div class="meta" id="info" style="text-align:right"></div>
+  </header>
+  <div id="content"></div>
+</div>
+<div class="zoom" id="zoom"><figure><div id="zoomImg"></div><figcaption><span id="zoomCap"></span><span>Esc o clic per chiudere</span></figcaption></figure></div>
+<div class="bar">
+  <span class="cnt" id="cnt"></span>
+  <span class="list" id="list"></span>
+  <span class="ok" id="ok"></span>
+  <button id="copy" disabled>Copia comando per Claude</button>
+</div>
+<script>
+const DATA = /*DATA*/null;
+
+const SECTIONS = {
+  UI:  { name: "Grafici", hint: "layout, responsive, contrasto, stati visivi" },
+  BUG: { name: "Bug", hint: "flusso, frontend, backend, server, casi limite" },
+};
+const LEVELS = ["critico", "alto", "medio", "basso"];
+const LABEL = { critico: "Critico", alto: "Alto", medio: "Medio", basso: "Basso" };
+const selected = new Set();
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const byId = id => DATA.findings.find(f => f.code === id);
+const inSection = sec => DATA.findings.filter(f => f.section === sec);
+const sev = f => `<span class="sev ${f.level}">${LABEL[f.level]}</span>`;
+const pick = f => `<div class="pick"><input type="checkbox" data-id="${f.code}"></div>`;
+const head = f => `<div class="top"><span class="code">${f.code}</span>${sev(f)}${f.kind ? `<span class="tag">${esc(f.kind)}</span>` : ""}</div>`;
+
+function matrix() {
+  const sections = Object.keys(SECTIONS).filter(s => DATA.sections.includes(s));
+  const cell = (list, lv) => `<td class="${lv}"><span class="n ${list.length ? "" : "z"}">${list.length}</span>${list.length ? `<span class="codes">${list.map(f => `<a href="#${f.code}">${f.code}</a>`).join(" ")}</span>` : ""}</td>`;
+  const rows = sections.map(s => `<tr><td class="secname">${SECTIONS[s].name}<small>${SECTIONS[s].hint}</small></td>${LEVELS.map(lv => cell(inSection(s).filter(f => f.level === lv), lv)).join("")}<td><span class="n">${inSection(s).length}</span></td></tr>`).join("");
+  const totals = LEVELS.map(lv => `<td class="${lv}"><span class="n">${DATA.findings.filter(f => f.level === lv).length}</span></td>`).join("");
+  return `<table class="matrix"><tr><th>Sezione</th>${LEVELS.map(l => `<th>${LABEL[l]}</th>`).join("")}<th>Totale</th></tr>${rows}<tr><td>Totale</td>${totals}<td><span class="n">${DATA.findings.length}</span></td></tr></table>`;
+}
+
+function full(f) {
+  const proof = f.proof ? `<img src="${esc(f.proof)}" alt="Prova ${f.code}" data-zoom="${f.code}">` : `<div class="none">Nessuno screenshot: prova nei log qui accanto.</div>`;
+  return `<article class="card" id="${f.code}" data-id="${f.code}">${pick(f)}
+    <div class="proof">${proof}${f.look ? `<div class="look">${esc(f.look)}</div>` : ""}</div>
+    <div class="body">${head(f)}<h3>${esc(f.title)}</h3>
+      <dl class="kv"><dt>Dove</dt><dd>${esc(f.where)}</dd><dt>Atteso</dt><dd>${esc(f.expected)}</dd><dt>Ottenuto</dt><dd>${esc(f.actual)}</dd><dt>Riproduzione</dt><dd>${esc(f.repro)}</dd><dt>Causa</dt><dd><code>${esc(f.cause)}</code></dd></dl>
+      ${f.evidence ? `<div class="ev">${esc(f.evidence)}</div>` : ""}</div></article>`;
+}
+
+function lite(f) {
+  const proof = f.proof ? ` · <a data-zoom="${f.code}">vedi screenshot</a>` : "";
+  return `<article class="card lite" id="${f.code}" data-id="${f.code}">${pick(f)}
+    <div class="body">${head(f)}<h3>${esc(f.title)}</h3><div class="meta">${esc(f.where)}${proof}</div></div></article>`;
+}
+
+function verdict() {
+  const n = lv => DATA.findings.filter(f => f.level === lv).length;
+  const [c, a] = [n("critico"), n("alto")];
+  if (c) return `<div class="verdict no">Il ticket non è pronto<small>${c} critic${c === 1 ? "o" : "i"}${a ? ` e ${a} alt${a === 1 ? "o" : "i"}` : ""} da correggere prima della revisione.</small></div>`;
+  if (a) return `<div class="verdict warn">Il ticket ha difetti importanti<small>${a} alt${a === 1 ? "o" : "i"} da correggere prima della revisione.</small></div>`;
+  if (DATA.findings.length) return `<div class="verdict ok">Il ticket è pronto per la revisione<small>Restano solo difetti medi o rifiniture.</small></div>`;
+  return `<div class="verdict ok">Nessun difetto trovato<small>Controlla comunque «Non verificato» qui sotto.</small></div>`;
+}
+
+function urgent() {
+  const list = DATA.findings.filter(f => f.level === "critico" || f.level === "alto")
+    .sort((x, y) => LEVELS.indexOf(x.level) - LEVELS.indexOf(y.level));
+  if (!list.length) return "";
+  return `<div class="urgent"><div class="head"><b>Da correggere subito · ${list.length}</b><button data-q="urgent">Seleziona tutti</button></div>
+    <ol>${list.map(f => `<li><span class="code">${f.code}</span>${sev(f)}<a href="#${f.code}">${esc(f.title)}</a></li>`).join("")}</ol></div>`;
+}
+
+function render() {
+  document.getElementById("ticket").textContent = `${DATA.ticket} · ${DATA.date}`;
+  document.getElementById("title").textContent = `Report di test · ${DATA.findings.length} difett${DATA.findings.length === 1 ? "o" : "i"}`;
+  document.getElementById("info").innerHTML = `Test eseguiti: <b>${DATA.sections.map(s => SECTIONS[s].name).join(", ")}</b>${DATA.devices ? `<br>Device: ${esc(DATA.devices)}` : ""}`;
+  const body = DATA.sections.map(s => {
+    const list = inSection(s);
+    if (!list.length) return `<h2 class="sec">${SECTIONS[s].name} · 0</h2><div class="empty">Nessun difetto trovato.</div>`;
+    const main = list.filter(f => f.level !== "basso").map(full).join("");
+    const low = list.filter(f => f.level === "basso");
+    const lows = low.length ? `<details class="more"><summary>Rifiniture · ${low.length}</summary>${low.map(lite).join("")}</details>` : "";
+    return `<h2 class="sec">${SECTIONS[s].name} · ${list.length}</h2>${main}${lows}`;
+  }).join("");
+  const side = (title, items) => items?.length ? `<details class="side-box"><summary>${title} · ${items.length}</summary><ul>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul></details>` : "";
+  const extra = side("Non verificato", DATA.unverified) + side("Sospetti dal codice, non riprodotti", DATA.suspects) + side("Copertura dei test", DATA.coverage);
+  document.getElementById("content").innerHTML = verdict() + urgent() + matrix() + body + (extra ? `<h2 class="sec">Note dei tester</h2>${extra}` : "");
+  sync();
+}
+
+function sync() {
+  document.querySelectorAll("input[data-id]").forEach(i => i.checked = selected.has(i.dataset.id));
+  document.querySelectorAll(".card").forEach(c => c.classList.toggle("sel", selected.has(c.dataset.id)));
+  const ids = DATA.findings.map(f => f.code).filter(id => selected.has(id));
+  document.getElementById("cnt").textContent = `${ids.length} selezionati`;
+  document.getElementById("list").textContent = ids.length ? ids.join(", ") : "Seleziona i difetti da far correggere";
+  document.getElementById("copy").disabled = !ids.length;
+  document.getElementById("ok").textContent = "";
+}
+
+function command(ids) {
+  return `Correggi i difetti del testatore ${ids.join(", ")}.
+Dati del report: ${DATA.dataFile}`;
+}
+
+function copy(text) {
+  const done = () => document.getElementById("ok").textContent = "Copiato";
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text).then(done, () => fallback(text, done));
+  fallback(text, done);
+}
+function fallback(text, done) {
+  const area = Object.assign(document.createElement("textarea"), { value: text });
+  document.body.appendChild(area); area.select(); document.execCommand("copy"); area.remove(); done();
+}
+
+const zoom = document.getElementById("zoom");
+document.addEventListener("change", e => {
+  const id = e.target.dataset?.id; if (!id) return;
+  e.target.checked ? selected.add(id) : selected.delete(id);
+  sync();
+});
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (t.dataset?.zoom) {
+    const f = byId(t.dataset.zoom);
+    document.getElementById("zoomImg").innerHTML = `<img src="${esc(f.proof)}" alt="Prova ${f.code}">`;
+    document.getElementById("zoomCap").innerHTML = `<span><span class="code" style="color:#fff">${f.code}</span> · ${esc(f.look || f.title)}</span>`;
+    zoom.classList.add("on");
+    return;
+  }
+  if (t.closest("#zoom")) { zoom.classList.remove("on"); return; }
+  if (t.dataset?.q === "urgent") {
+    DATA.findings.filter(f => f.level === "critico" || f.level === "alto").forEach(f => selected.add(f.code));
+    sync();
+    return;
+  }
+  if (t.id === "copy") copy(command(DATA.findings.map(f => f.code).filter(id => selected.has(id))));
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") zoom.classList.remove("on"); });
+render();
+</script>
+</body>
+</html>

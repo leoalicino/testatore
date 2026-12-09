@@ -1,0 +1,156 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { auditPage, auditFocus, auditHover } from './audit.mjs';
+import { markElement } from './mark.mjs';
+
+const SKILL_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const PLAYWRIGHT_HOMES = [process.env.TESTATORE_PLAYWRIGHT, SKILL_DIR, path.join(os.homedir(), '.claude/tools/playwright')].filter(Boolean);
+const TOOLS = PLAYWRIGHT_HOMES.find(dir => fs.existsSync(path.join(dir, 'node_modules/@playwright/test')));
+if (!TOOLS) {
+  console.error(`Playwright non trovato. Installa con: cd ${SKILL_DIR} && npm install && npx playwright install chromium webkit`);
+  process.exit(2);
+}
+const require = createRequire(path.join(TOOLS, 'package.json'));
+const { chromium, webkit, devices, expect } = require('@playwright/test');
+
+const DEVICES = {
+  'mobile-webkit': { browser: webkit, options: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }, touch: true },
+  'mobile-chromium': {
+    browser: chromium,
+    options: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent },
+    touch: true,
+  },
+  'tablet': { browser: webkit, options: { ...devices['iPad Mini'] }, touch: true },
+  'tablet-landscape': { browser: webkit, options: { ...devices['iPad Mini landscape'] }, touch: true },
+  'desktop': { browser: chromium, options: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, touch: false },
+};
+const DEFAULT_DEVICES = ['mobile-webkit', 'mobile-chromium', 'tablet', 'desktop'];
+
+function parseArgs(argv) {
+  const args = { devices: DEFAULT_DEVICES };
+  for (let i = 0; i < argv.length; i++) {
+    const [key, inline] = argv[i].split('=');
+    const value = inline ?? argv[++i];
+    if (key === '--flow') args.flow = path.resolve(value);
+    if (key === '--out') args.out = path.resolve(value);
+    if (key === '--devices') args.devices = value.split(',');
+    if (key === '--strict') { args.strict = true; if (inline === undefined) i--; }
+  }
+  if (!args.flow || !args.out) {
+    console.error('Uso: node run-flow.mjs --flow <flow.mjs> --out <cartella> [--devices ' + Object.keys(DEVICES).join(',') + '] [--strict]');
+    process.exit(2);
+  }
+  const unknown = args.devices.filter(d => !DEVICES[d]);
+  if (unknown.length) {
+    console.error('Device sconosciuti: ' + unknown.join(', '));
+    process.exit(2);
+  }
+  return args;
+}
+
+const slug = (index, name) => `${String(index + 1).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+
+async function runDevice(deviceName, flow, out) {
+  const device = DEVICES[deviceName];
+  const dir = path.join(out, deviceName);
+  fs.mkdirSync(dir, { recursive: true });
+  const browser = await device.browser.launch();
+  const context = await browser.newContext({ ...device.options, ...(flow.contextOptions || {}) });
+  const page = await context.newPage();
+  const consoleErrors = [];
+  const failedRequests = [];
+  page.on('console', m => m.type() === 'error' && consoleErrors.push(m.text()));
+  page.on('pageerror', e => consoleErrors.push('pageerror: ' + e.message));
+  page.on('response', r => r.status() >= 400 && failedRequests.push(`${r.status()} ${r.request().method()} ${r.url()}`));
+
+  const result = { device: deviceName, steps: [], consoleErrors, failedRequests, focus: null, marks: [] };
+  const mark = async (target, label, options) => {
+    const file = await markElement(page, target, label, path.join(out, 'marks', `${label}-${deviceName}.png`), options);
+    result.marks.push({ label, file });
+    return file;
+  };
+  await page.goto(flow.url);
+
+  for (const [index, step] of flow.steps.entries()) {
+    const name = slug(index, step.name);
+    const entry = { step: name, ok: true };
+    try {
+      await step.run({ page, context, expect, mark, device: deviceName, touch: device.touch });
+      await page.waitForLoadState('networkidle').catch(() => {});
+    } catch (error) {
+      entry.ok = false;
+      entry.assertion = Boolean(error.matcherResult);
+      entry.error = error.message.split('\n').slice(0, 6).join('\n');
+    }
+    entry.screenshot = path.join(dir, name + '.png');
+    await page.screenshot({ path: entry.screenshot, fullPage: true, animations: 'disabled' });
+    entry.audit = await auditPage(page, { touch: device.touch });
+    if (!device.touch) entry.audit.push(...await auditHover(page));
+    result.steps.push(entry);
+    if (!entry.ok && !entry.assertion) break;
+  }
+
+  if (!device.touch) {
+    await page.goto(flow.url);
+    result.focus = await auditFocus(page);
+  }
+  await browser.close();
+  return result;
+}
+
+async function buildSheets(results, out) {
+  const sheetDir = path.join(out, 'sheets');
+  fs.mkdirSync(sheetDir, { recursive: true });
+  const narrow = results.filter(r => DEVICES[r.device].options.viewport.width < 1200);
+  if (narrow.length < 2) return [];
+  const stepNames = [...new Set(narrow.flatMap(r => r.steps.map(s => s.step)))];
+  const sheetWidth = narrow.reduce((w, r) => w + DEVICES[r.device].options.viewport.width + 12, 12);
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: sheetWidth, height: 1000 } });
+  const sheets = [];
+  for (const step of stepNames) {
+    const cells = narrow.map(r => {
+      const shot = r.steps.find(s => s.step === step);
+      const width = DEVICES[r.device].options.viewport.width;
+      const img = shot ? `<img src="${pathToFileURL(shot.screenshot)}">` : '<div class="missing">passo non raggiunto</div>';
+      return `<figure style="width:${width}px"><figcaption>${r.device}${shot && !shot.ok ? ' · ERRORE' : ''}</figcaption>${img}</figure>`;
+    }).join('');
+    const html = `<html><body style="margin:0;background:#888;font:14px system-ui">
+      <style>.row{display:flex;gap:12px;padding:12px;align-items:flex-start}
+      figure{margin:0;flex:none;background:#fff}figcaption{padding:6px;font-weight:600}
+      img{width:100%;display:block}.missing{padding:40px;color:#b00}</style>
+      <div class="row">${cells}</div></body></html>`;
+    const file = path.join(sheetDir, step + '.html');
+    fs.writeFileSync(file, html);
+    await page.goto(pathToFileURL(file).href);
+    await page.waitForLoadState('load');
+    const sheet = path.join(sheetDir, step + '.png');
+    await page.screenshot({ path: sheet, fullPage: true });
+    fs.rmSync(file);
+    sheets.push(sheet);
+  }
+  await browser.close();
+  return sheets;
+}
+
+const args = parseArgs(process.argv.slice(2));
+fs.mkdirSync(args.out, { recursive: true });
+const flow = (await import(pathToFileURL(args.flow).href)).default;
+const results = await Promise.all(args.devices.map(deviceName => runDevice(deviceName, flow, args.out)));
+const sheets = await buildSheets(results, args.out);
+const report = { flow: args.flow, url: flow.url, results, sheets };
+fs.writeFileSync(path.join(args.out, 'report.json'), JSON.stringify(report, null, 2));
+
+for (const r of results) {
+  const failed = r.steps.filter(s => !s.ok);
+  const issues = r.steps.reduce((n, s) => n + s.audit.length, 0);
+  console.log(`${r.device}: ${r.steps.length}/${flow.steps.length} passi, ${failed.length} falliti, ${issues} segnalazioni di layout, ${r.consoleErrors.length} errori console, ${r.failedRequests.length} richieste fallite${r.focus ? `, ${r.focus.length} elementi senza focus visibile` : ''}`);
+  for (const s of failed) console.log(`  ${s.assertion ? 'ATTESA NON RISPETTATA' : 'INTERROTTO'} ${s.step}: ${s.error}`);
+}
+for (const m of results.flatMap(r => r.marks)) console.log(`Prova annotata ${m.label}: ${m.file}`);
+console.log(`Report: ${path.join(args.out, 'report.json')}`);
+if (sheets.length) console.log(`Device stretti affiancati per passo: ${path.join(args.out, 'sheets')} (desktop: screenshot nella sua cartella)`);
+if (args.strict && results.some(r => r.steps.some(s => !s.ok))) process.exit(1);
