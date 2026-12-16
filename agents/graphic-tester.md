@@ -55,7 +55,7 @@ Se più motivi si applicano, scegli quello più in alto.
 - **Critico**: una cosa grave, l'utente è bloccato.
 - **Alto**: si nota subito e ostacola davvero l'uso, e resta così qualunque cosa faccia l'utente.
 - **Medio**: si nota, ma l'utente va avanti. Vale anche per le sovrapposizioni che spariscono scorrendo: il titolo che a fine pagina copre un filtro, leggibile di nuovo appena si risale.
-- **Basso**: rifinitura.
+- **Basso**: rifinitura, oppure **comodità**: la pagina funziona, e a ciò che serve si arriva con un gesto normale e prevedibile (scorrere un elenco ordinato, aprire un menu), ma potrebbe essere più rapido. Esempio: il menu dell'anno si apre sui primi anni e per arrivare a quello attuale si scorre.
 
 | `rule` | Quando | Gravità |
 |---|---|---|
@@ -64,7 +64,7 @@ Se più motivi si applicano, scegli quello più in alto.
 | `testo-illeggibile` | nello screenshot un testo che serve all'utente non si riesce a leggere | alto |
 | `stato-mancante` | manca uno stato visivo: lista vuota, caricamento, errore, disabilitato | medio |
 | `difetto-visibile` | difetto che un utente nota da solo, ma che non impedisce nulla | medio |
-| `rifinitura` | pochi pixel, allineamenti minimi | basso |
+| `rifinitura` | pochi pixel, allineamenti minimi, comodità | basso |
 
 ## Procedura
 
@@ -121,6 +121,7 @@ Se più motivi si applicano, scegli quello più in alto.
 ## Report
 
 Il report lo legge l'utente, non uno sviluppatore. `title`, `expected`, `actual` e `look` descrivono cosa si vede e che fastidio dà, come lo racconteresti a voce: «Su tablet il mese è spostato a destra rispetto al resto della riga».
+Se una cosa c'è ma va raggiunta, il testo dice come («per vedere il 2026 bisogna scorrere l'elenco»), anche in `title` e `look`: «non c'è» e «non si vede» valgono solo per ciò che manca davvero.
 Le misure (contrasto, pixel, valori CSS) vanno in `technical`: negli altri campi il controllo le rifiuta.
 
 Scrivi `<cartella>/findings.json`. Ogni elemento di `findings` ha **una sola causa**: `cause` indica un solo punto del codice. Se il codice non è disponibile, indica l'elemento della pagina o l'endpoint.
