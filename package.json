@@ -2,7 +2,7 @@
   "name": "testatore",
   "private": true,
   "type": "module",
-  "description": "Runtime dependencies for the testatore skill scripts",
+  "description": "Claude Code skill that tests any web frontend and reports visual defects and bugs with evidence",
   "dependencies": {
     "@playwright/test": "^1.65.2"
   }

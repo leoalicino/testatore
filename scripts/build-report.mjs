@@ -35,13 +35,13 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--out') args.out = path.resolve(argv[++i]);
-    else if (a === '--ticket') args.ticket = argv[++i];
+    else if (a === '--title') args.title = argv[++i];
     else if (a === '--devices') args.devices = argv[++i];
     else if (a === '--check') args.check = true;
     else args.files.push(path.resolve(a));
   }
-  if (!args.files.length || (!args.check && (!args.out || !args.ticket))) {
-    console.error('Uso: node build-report.mjs --out <cartella> --ticket "<ticket>" [--devices "<device>"] <findings.json>...\n     node build-report.mjs --check <findings.json>');
+  if (!args.files.length || (!args.check && (!args.out || !args.title))) {
+    console.error('Uso: node build-report.mjs --out <cartella> --title "<cosa hai testato>" [--devices "<device>"] <findings.json>...\n     node build-report.mjs --check <findings.json>');
     process.exit(2);
   }
   return args;
@@ -108,7 +108,7 @@ fs.mkdirSync(args.out, { recursive: true });
 const findings = copyProofs(assignCodes(sources), args.out);
 const dataFile = path.join(args.out, 'report-data.json');
 const data = {
-  ticket: args.ticket,
+  title: args.title,
   date: new Date().toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }),
   devices: args.devices ?? null,
   sections: SECTIONS.filter(s => sources.some(src => src.section === s)),

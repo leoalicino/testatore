@@ -87,7 +87,7 @@ details.side-box ul{margin:8px 0;padding-left:20px}
 <body>
 <div class="wrap">
   <header class="rep">
-    <div><div class="meta" id="ticket"></div><h1 id="title"></h1></div>
+    <div><div class="meta" id="subject"></div><h1 id="title"></h1></div>
     <div class="meta" id="info" style="text-align:right"></div>
   </header>
   <div id="content"></div>
@@ -103,7 +103,7 @@ details.side-box ul{margin:8px 0;padding-left:20px}
 const DATA = /*DATA*/null;
 
 const SECTIONS = {
-  UI:  { name: "Grafici", hint: "layout, responsive, contrasto, stati visivi" },
+  UI:  { name: "Grafici", hint: "layout, responsive, leggibilità, stati visivi" },
   BUG: { name: "Bug", hint: "flusso, frontend, backend, server, casi limite" },
 };
 const LEVELS = ["critico", "alto", "medio", "basso"];
@@ -142,9 +142,9 @@ function lite(f) {
 function verdict() {
   const n = lv => DATA.findings.filter(f => f.level === lv).length;
   const [c, a] = [n("critico"), n("alto")];
-  if (c) return `<div class="verdict no">Il ticket non è pronto<small>${c} critic${c === 1 ? "o" : "i"}${a ? ` e ${a} alt${a === 1 ? "o" : "i"}` : ""} da correggere prima della revisione.</small></div>`;
-  if (a) return `<div class="verdict warn">Il ticket ha difetti importanti<small>${a} alt${a === 1 ? "o" : "i"} da correggere prima della revisione.</small></div>`;
-  if (DATA.findings.length) return `<div class="verdict ok">Il ticket è pronto per la revisione<small>Restano solo difetti medi o rifiniture.</small></div>`;
+  if (c) return `<div class="verdict no">Non è pronto<small>${c} critic${c === 1 ? "o" : "i"}${a ? ` e ${a} alt${a === 1 ? "o" : "i"}` : ""} da correggere prima di procedere.</small></div>`;
+  if (a) return `<div class="verdict warn">Ci sono difetti importanti<small>${a} alt${a === 1 ? "o" : "i"} da correggere prima di procedere.</small></div>`;
+  if (DATA.findings.length) return `<div class="verdict ok">Si può procedere<small>Restano solo difetti medi o rifiniture.</small></div>`;
   return `<div class="verdict ok">Nessun difetto trovato<small>Controlla comunque «Non verificato» qui sotto.</small></div>`;
 }
 
@@ -157,7 +157,7 @@ function urgent() {
 }
 
 function render() {
-  document.getElementById("ticket").textContent = `${DATA.ticket} · ${DATA.date}`;
+  document.getElementById("subject").textContent = `${DATA.title} · ${DATA.date}`;
   document.getElementById("title").textContent = `Report di test · ${DATA.findings.length} difett${DATA.findings.length === 1 ? "o" : "i"}`;
   document.getElementById("info").innerHTML = `Test eseguiti: <b>${DATA.sections.map(s => SECTIONS[s].name).join(", ")}</b>${DATA.devices ? `<br>Device: ${esc(DATA.devices)}` : ""}`;
   const body = DATA.sections.map(s => {

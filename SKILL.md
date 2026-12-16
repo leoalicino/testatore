@@ -1,14 +1,14 @@
 ---
 name: testatore
-description: Use only when the user explicitly asks for the testatore on a finished web ticket, usually after implementation and before the final code review — types /testatore or says "usa il testatore", "usa /testatore", "testa il ticket con il testatore" — or pastes a "Correggi i difetti del testatore" command from its report. Never on your own initiative.
+description: Use only when the user explicitly asks for the testatore to test a web frontend - a page, a user flow, a whole product or a finished ticket, on any device - types /testatore or says "usa il testatore", "usa /testatore", "testa la pagina / il flusso / il ticket con il testatore" - or pastes a "Correggi i difetti del testatore" command from its report. Never on your own initiative.
 ---
 
 # Testatore
 
-Agenti indipendenti testano il ticket appena finito in browser veri (Playwright) e producono un report HTML con i difetti, divisi in **Grafici** e **Bug**, ordinati per gravità, con prove annotate.
+Agenti indipendenti testano un prodotto web (una pagina, un flusso, un'intera app o un ticket appena finito) in browser veri (Playwright) e producono un report HTML con i difetti, divisi in **Grafici** e **Bug**, ordinati per gravità, con prove annotate.
 L'utente sceglie dal report cosa correggere; la correzione avviene qui, test prima del codice.
 
-Si usa a implementazione finita, **prima della revisione finale del codice**: i difetti trovati qui entrano nella revisione già corretti.
+Si adatta al contesto: senza un ticket lavora sul prodotto com'è; su un ticket si limita a ciò che il ticket tocca, e si usa **prima della revisione finale del codice**.
 
 `SKILL_DIR` = la cartella di questo file. Dipendenze: Node 18+ e Playwright (vedi `README.md`).
 
@@ -29,15 +29,18 @@ Gli agenti valgono solo se non sono influenzati da questa sessione.
 
 **Ambito**, dalle parole della richiesta:
 - `pagina`: l'utente chiede di controllare una pagina o una schermata. Vale tutto quello che contiene, anche i difetti che c'erano già.
+- `flusso`: l'utente chiede di provare un percorso (registrazione, ordine, pagamento). Vale ogni passaggio, dall'inizio alla fine.
 - `ticket`: l'utente chiede di testare il ticket, il task o le modifiche. Vale quello che il ticket tocca.
 
-Leggi il ticket e i file toccati (`git diff --name-only` o l'elenco del task), poi decidi cosa si può testare:
+Se chiede di testare tutto il prodotto, proponi le pagine e i flussi principali e fai scegliere da quali partire.
 
-- **Grafici**: se l'ambito è `pagina`, o se il ticket introduce o modifica qualcosa che si vede (template, componenti, stili, pagine).
-- **Bug**: se il ticket ha un comportamento da verificare nel browser (flusso, form, chiamate API). Quasi sempre.
+Leggi la richiesta e i file coinvolti (per un ticket: `git diff --name-only` o l'elenco del task), poi decidi cosa si può testare:
 
-Chiedi all'utente con una domanda a scelta multipla, mostrando **solo i test applicabili**, ognuno con una riga su cosa verificherebbe in questo ticket.
-Se Grafici è tra le opzioni, nella stessa richiesta chiedi i device, con un consiglio in base al ticket: di solito `mobile-webkit`, `tablet`, `desktop`; `mobile-chromium` se il ticket riguarda Android o il tocco.
+- **Grafici**: se l'ambito è `pagina` o `flusso`, o se il ticket introduce o modifica qualcosa che si vede (template, componenti, stili, pagine).
+- **Bug**: se c'è un comportamento da verificare nel browser (flusso, form, chiamate API). Quasi sempre.
+
+Chiedi all'utente con una domanda a scelta multipla, mostrando **solo i test applicabili**, ognuno con una riga su cosa verificherebbe in questo caso.
+Se Grafici è tra le opzioni, nella stessa richiesta chiedi i device, con un consiglio in base al contesto: di solito `mobile-webkit`, `tablet`, `desktop`; `mobile-chromium` per Android. Se l'utente nomina un modello preciso, usa il nome del catalogo Playwright (es. `iPhone 15 Pro`, `Galaxy S9+`).
 Se nessun test è applicabile, dillo e fermati.
 
 ## 2. Prepara
@@ -55,19 +58,19 @@ Nello stesso messaggio, una chiamata Agent per ogni test scelto. Il prompt è es
 ```
 Le tue istruzioni sono in <SKILL_DIR>/agents/<graphic-tester|bug-tester>.md: leggile per intere come prima cosa e seguile. In quel file SKILL_DIR vale <SKILL_DIR assoluto>.
 
-## Ticket
-<la richiesta originale dell'utente con le sue parole, i criteri di accettazione e le decisioni prese con lui>
+## Richiesta
+<la richiesta originale dell'utente con le sue parole; per un ticket anche i criteri di accettazione e le decisioni prese con lui>
 
 ## Ambito
-<"ticket", oppure "pagina" con l'elenco delle pagine>
+<"pagina" con l'elenco delle pagine, "flusso" con inizio e fine del percorso, oppure "ticket">
 
 ## App
 URL: <url>
 Accesso e dati di test: <credenziali, utenti, dati; "nessuno" se non servono>
 Log del server: <file o comando; "non disponibili">
 
-## File toccati
-<elenco, percorsi assoluti; con ambito "pagina", i file che la compongono>
+## File
+<percorsi assoluti: per un ticket i file toccati, altrimenti quelli delle pagine nell'ambito; "non disponibili" se non hai il codice>
 
 ## Device
 <solo per l'agente grafico: i device scelti dall'utente>
@@ -84,7 +87,7 @@ Se un agente torna con `Esito: BLOCCATO`, procurati quello che chiede (dall'uten
 
 1. Leggi i `findings.json`. Se lo stesso problema compare in entrambi, tienilo nella sezione della sua causa e toglilo dall'altro file.
 2. Genera il report, passando solo i file dei test eseguiti:
-   `node SKILL_DIR/scripts/build-report.mjs --out <cartella di lavoro> --ticket "<id e titolo breve>" --devices "<device>" <cartella>/grafici/findings.json <cartella>/bug/findings.json`
+   `node SKILL_DIR/scripts/build-report.mjs --out <cartella di lavoro> --title "<cosa hai testato, in breve>" --devices "<device>" <cartella>/grafici/findings.json <cartella>/bug/findings.json`
    Lo script calcola la gravità dal motivo (`rule`) scelto dall'agente, ordina, assegna i codici (`UI-01`…, `BUG-01`…), copia le prove in `prove/` e scrive `report.html` e `report-data.json`.
    Se rifiuta un file (campi mancanti, motivo non valido), rimanda gli errori all'agente che l'ha scritto con `SendMessage` e rigenera: non completare tu i campi.
 3. Apri `report.html` (`open` su macOS, `xdg-open` su Linux) e scrivi in chat, in quest'ordine:
@@ -93,6 +96,8 @@ Se un agente torna con `Esito: BLOCCATO`, procurati quello che chiede (dall'uten
    - codice e titolo dei critici e degli alti;
    - eventuali falsi positivi sospetti, con il motivo.
 4. Non correggere nulla: l'utente seleziona i difetti nel report e incolla il comando copiato.
+
+**Gravità**: critico = cosa grave, l'utente è bloccato o perde dati; alto = si nota subito e ostacola davvero l'uso; medio = si nota, ma si va avanti; basso = rifinitura.
 
 ## 5. Correzione dei difetti scelti
 

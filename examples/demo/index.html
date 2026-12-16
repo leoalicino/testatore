@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bottega · Ordini</title>
+<style>
+  :root { --ink: #1f2a37; --mute: #64707d; --line: #e3e7ec; --brand: #1d6b57; --bg: #f3f5f4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  button, input, select { font: inherit; color: inherit; }
+  .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  nav { background: #fff; border-right: 1px solid var(--line); padding: 24px 16px; }
+  nav strong { display: block; font-size: 20px; color: var(--brand); margin: 0 12px 24px; }
+  nav a { display: block; padding: 10px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+  nav a.current { background: #e3efeb; font-weight: 600; }
+  main { padding: 24px 32px 120px; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; height: 64px; }
+  h1 { margin: 0; font-size: 30px; }
+  .primary { background: var(--brand); color: #fff; border: 0; border-radius: 8px; padding: 12px 18px; font-weight: 600; cursor: pointer; }
+  .tabs { display: flex; gap: 12px; margin: 8px 0 20px; }
+  .tabs button { border: 0; background: #fff; border-radius: 8px; padding: 10px 16px; opacity: .55; cursor: pointer; }
+  .tabs button.active { opacity: 1; box-shadow: 0 1px 3px #0002; font-weight: 600; }
+  .list { background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: 80px 1fr 130px 110px; gap: 16px; align-items: center; padding: 14px 20px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row .code { color: var(--mute); }
+  .row .amount { text-align: right; font-variant-numeric: tabular-nums; }
+  .state { justify-self: start; border-radius: 99px; padding: 3px 12px; font-size: 14px; background: #fdf0d5; color: #7a4d00; }
+  .state.done { background: #dcefe8; color: #12513f; }
+  .drawer { position: fixed; inset: 0 0 0 auto; width: 420px; background: #fff; border-left: 1px solid var(--line); box-shadow: -8px 0 30px #0002; padding: 28px; z-index: 5; display: flex; flex-direction: column; gap: 16px; }
+  .drawer[hidden] { display: none; }
+  .drawer h2 { margin: 0; }
+  .drawer label { display: grid; gap: 6px; font-weight: 600; }
+  .drawer input { border: 1px solid #b9c2cc; border-radius: 8px; padding: 12px; font-weight: 400; }
+  .drawer .actions { display: flex; gap: 12px; margin-top: auto; }
+  .secondary { background: #fff; border: 1px solid #b9c2cc; border-radius: 8px; padding: 12px 18px; cursor: pointer; }
+  @media (max-width: 800px) {
+    .layout { display: block; }
+    nav { position: fixed; inset: auto 0 0 0; z-index: 10; display: flex; justify-content: space-around; border: 0; border-top: 1px solid var(--line); padding: 14px 8px 22px; }
+    nav strong { display: none; }
+    main { padding: 12px 16px 110px; }
+    .row { grid-template-columns: 1fr auto; gap: 4px 12px; }
+    .row .code { display: none; }
+    .drawer { width: 100%; padding: 20px; }
+    .drawer .actions { padding-bottom: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav><strong>Bottega</strong><a class="current" href="#">Ordini</a><a href="#">Clienti</a><a href="#">Prodotti</a></nav>
+  <main>
+    <header><h1>Ordini</h1><button class="primary" id="new">Nuovo ordine</button></header>
+    <div class="tabs"><button class="active" data-state="open">Aperti</button><button data-state="done">Completati</button></div>
+    <div class="list" id="list"></div>
+  </main>
+</div>
+<form class="drawer" id="drawer" hidden>
+  <h2>Nuovo ordine</h2>
+  <label>Cliente<input name="customer" required></label>
+  <label>Prezzo unitario (€)<input name="price" inputmode="decimal" placeholder="12,50" required></label>
+  <label>Quantità<input name="quantity" type="number" min="1" value="1" required></label>
+  <div class="actions"><button class="primary">Salva ordine</button><button type="button" class="secondary" id="cancel">Annulla</button></div>
+</form>
+<script>
+  const names = ['Forno Aurora', 'Caffè Centrale', 'Libreria Lume', 'Studio Arco', 'Fioreria Iris', 'Enoteca Solco', 'Hotel Riva', 'Bar Stazione', 'Scuola Faro', 'Teatro Nuovo', 'Officina Bosco', 'Pasticceria Neve', 'Ottica Vela', 'Sartoria Filo'];
+  const seed = names.map((customer, i) => ({ code: 1001 + i, customer, total: 48.5 + i * 37.25, state: i % 4 === 3 ? 'done' : 'open' }));
+  const orders = JSON.parse(localStorage.getItem('orders')) ?? seed;
+  const list = document.getElementById('list');
+  const drawer = document.getElementById('drawer');
+  let state = 'open';
+
+  const euro = value => value.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+  const escapeHtml = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const saveOrder = order => new Promise(resolve => setTimeout(() => {
+    orders.unshift({ ...order, code: Math.max(...orders.map(o => o.code)) + 1 });
+    localStorage.setItem('orders', JSON.stringify(orders));
+    resolve();
+  }, 600));
+
+  function render() {
+    list.innerHTML = orders.filter(o => o.state === state).map(o => `<div class="row"><span class="code">#${o.code}</span><span>${escapeHtml(o.customer)}</span><span class="amount">${euro(o.total)}</span><span class="state ${o.state}">${o.state === 'open' ? 'Aperto' : 'Completato'}</span></div>`).join('');
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.state === state));
+  }
+
+  document.querySelector('.tabs').onclick = e => { state = e.target.dataset.state ?? state; render(); };
+  document.getElementById('new').onclick = () => { drawer.reset(); drawer.hidden = false; };
+  document.getElementById('cancel').onclick = () => { drawer.hidden = true; };
+  drawer.onsubmit = async e => {
+    e.preventDefault();
+    const data = new FormData(drawer);
+    await saveOrder({ customer: data.get('customer'), total: parseFloat(data.get('price')) * Number(data.get('quantity')), state: 'open' });
+    drawer.hidden = true;
+    render();
+  };
+  render();
+</script>
+</body>
+</html>

@@ -15,7 +15,7 @@ if (!TOOLS) {
   process.exit(2);
 }
 const require = createRequire(path.join(TOOLS, 'package.json'));
-const { chromium, webkit, devices, expect } = require('@playwright/test');
+const { chromium, webkit, firefox, devices, expect } = require('@playwright/test');
 
 const DEVICES = {
   'mobile-webkit': { browser: webkit, options: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }, touch: true },
@@ -28,6 +28,16 @@ const DEVICES = {
   'tablet-landscape': { browser: webkit, options: { ...devices['iPad Mini landscape'] }, touch: true },
   'desktop': { browser: chromium, options: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, touch: false },
 };
+const ENGINES = { chromium, webkit, firefox };
+
+function findDevice(name) {
+  if (DEVICES[name]) return DEVICES[name];
+  const descriptor = devices[name];
+  if (!descriptor) return null;
+  const { defaultBrowserType, ...options } = descriptor;
+  return { browser: ENGINES[defaultBrowserType], options, touch: Boolean(options.hasTouch) };
+}
+
 const ACTION_TIMEOUT = 5000;
 const NAVIGATION_TIMEOUT = 15000;
 const NETWORK_IDLE_TIMEOUT = 2000;
@@ -42,16 +52,16 @@ function parseArgs(argv) {
     const value = inline ?? argv[++i];
     if (key === '--flow') args.flow = path.resolve(value);
     if (key === '--out') args.out = path.resolve(value);
-    if (key === '--devices') args.devices = value.split(',');
+    if (key === '--devices') args.devices = value.split(',').map(name => name.trim());
     if (key === '--marks-until') args.marksUntil = value;
   }
   if (!args.flow || !args.out) {
     console.error('Uso: node run-flow.mjs --flow <flow.mjs> --out <cartella> [--devices ' + Object.keys(DEVICES).join(',') + '] [--strict] [--no-audit] [--marks-until "<nome del passo>"]');
     process.exit(2);
   }
-  const unknown = args.devices.filter(d => !DEVICES[d]);
+  const unknown = args.devices.filter(name => !findDevice(name));
   if (unknown.length) {
-    console.error('Device sconosciuti: ' + unknown.join(', '));
+    console.error(`Device sconosciuti: ${unknown.join(', ')}. Validi: ${Object.keys(DEVICES).join(', ')} e i nomi del catalogo Playwright (es. "iPhone 15 Pro", "Galaxy S9+").`);
     process.exit(2);
   }
   return args;
@@ -96,7 +106,7 @@ async function auditInteractions(page, context, url) {
 const slug = (index, name) => `${String(index + 1).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
 
 async function runDevice(deviceName, flow, { out, audit, marksUntil }) {
-  const device = DEVICES[deviceName];
+  const device = findDevice(deviceName);
   const dir = path.join(out, deviceName);
   fs.mkdirSync(dir, { recursive: true });
   const browser = await device.browser.launch();
@@ -149,17 +159,17 @@ async function runDevice(deviceName, flow, { out, audit, marksUntil }) {
 async function buildSheets(results, out) {
   const sheetDir = path.join(out, 'sheets');
   fs.mkdirSync(sheetDir, { recursive: true });
-  const narrow = results.filter(r => DEVICES[r.device].options.viewport.width < 1200);
+  const narrow = results.filter(r => findDevice(r.device).options.viewport.width < 1200);
   if (narrow.length < 2) return [];
   const stepNames = [...new Set(narrow.flatMap(r => r.steps.map(s => s.step)))];
-  const sheetWidth = narrow.reduce((w, r) => w + DEVICES[r.device].options.viewport.width + 12, 12);
+  const sheetWidth = narrow.reduce((w, r) => w + findDevice(r.device).options.viewport.width + 12, 12);
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: sheetWidth, height: 1000 } });
   const sheets = [];
   for (const step of stepNames) {
     const cells = narrow.map(r => {
       const shot = r.steps.find(s => s.step === step);
-      const width = DEVICES[r.device].options.viewport.width;
+      const width = findDevice(r.device).options.viewport.width;
       const img = shot ? `<img src="${pathToFileURL(shot.screenshot)}">` : '<div class="missing">passo non raggiunto</div>';
       return `<figure style="width:${width}px"><figcaption>${r.device}${shot && !shot.ok ? ' · ERRORE' : ''}</figcaption>${img}</figure>`;
     }).join('');

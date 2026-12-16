@@ -12,9 +12,13 @@ const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'testatore-'));
 const run = (script, args) => spawnSync('node', [path.join(root, 'scripts', script), ...args], { encoding: 'utf8' });
 
 function runFlow(...extra) {
+  return runFlowOn('desktop', ...extra);
+}
+
+function runFlowOn(devices, ...extra) {
   const out = path.join(tempDir(), 'run');
   const started = Date.now();
-  const result = run('run-flow.mjs', ['--flow', fixtureFlow, '--out', out, '--devices', 'desktop', ...extra]);
+  const result = run('run-flow.mjs', ['--flow', fixtureFlow, '--out', out, '--devices', devices, ...extra]);
   const reportFile = path.join(out, 'report.json');
   return {
     ...result,
@@ -83,4 +87,24 @@ test('le misure sono ammesse solo in technical', () => {
   assert.equal(check(finding({ actual: 'Contrasto 2,74:1' })).status, 1);
   assert.equal(check(finding({ title: 'Mese spostato di 30px' })).status, 1);
   assert.equal(check(finding({ technical: 'contrasto 2,74:1, spostato di 30px' })).status, 0);
+});
+
+test('accetta qualunque device del catalogo Playwright', () => {
+  const { status, report, stderr } = runFlowOn('Galaxy S9+,iPhone 15 Pro', '--no-audit');
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(report.results.map(r => r.device), ['Galaxy S9+', 'iPhone 15 Pro']);
+  assert.ok(report.results.every(r => fs.existsSync(r.steps[0].screenshot)));
+});
+
+test('rifiuta un device inesistente', () => {
+  assert.equal(runFlowOn('Telefono inventato').status, 2);
+});
+
+test('il report prende il titolo da --title', () => {
+  const dir = tempDir();
+  const file = path.join(dir, 'findings.json');
+  fs.writeFileSync(file, JSON.stringify({ section: 'UI', findings: [finding({})] }));
+  const result = run('build-report.mjs', ['--out', dir, '--title', 'Flusso ordine', file]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'report-data.json'), 'utf8')).title, 'Flusso ordine');
 });
