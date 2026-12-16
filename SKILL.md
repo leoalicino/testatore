@@ -46,7 +46,7 @@ Se nessun test è applicabile, dillo e fermati.
 ## 2. Prepara
 
 - App avviata in locale e raggiungibile. Se non parte, fermati e chiedi.
-- Login: credenziali di test che conosci; se non le conosci, chiedile prima di lanciare.
+- Login: credenziali di test che conosci; se non le conosci, chiedile prima di lanciare. Non leggere e non cercare nei file `.env`, nemmeno una riga: contengono segreti.
 - Database locale o di test, mai dati reali: gli agenti creano dati veri.
 - Log del server: dove si leggono (file o comando), per l'agente Bug.
 - Cartella di lavoro temporanea, fuori dal progetto: `<cartella temporanea>/testatore/<AAAAMMGG-HHMM>/` con `grafici/` e `bug/`.
@@ -110,21 +110,30 @@ Leggi i difetti da `report-data.json`: ognuno ha causa, passi, atteso, ottenuto 
 - Ordine: dal più grave; a parità di gravità, prima quello che blocca la verifica degli altri, poi l'ordine del report.
 
 **Per ogni difetto**
-1. **Test rosso.**
+
+Chi corregge chiude il problema intero, non solo il caso fotografato: un altro giro del testatore non deve ritrovare lo stesso difetto in un altro stato.
+
+1. **Mappa.** Prima di toccare il codice scrivi l'elenco dei casi in cui lo stesso difetto può ripresentarsi:
+   - gli stati del componente: vuoto, valore scelto, valore più lungo, più valori insieme, menu aperto, errore, caricamento;
+   - i device del report, più la larghezza più stretta supportata;
+   - gli altri punti che usano lo stesso componente o la stessa regola (`grep`).
+2. **Test rosso**, su tutti i casi della mappa: almeno quello segnalato fallisce, e gli altri dicono dove il difetto c'è già.
    - Logica, API, database: test nel progetto, al livello più basso che lo cattura, con il runner del progetto.
      Se la logica non è isolabile (es. legata al DOM), prima un refactor che non cambia il comportamento, difetto compreso, poi il test.
    - Grafica: un controllo Playwright misurabile (elemento dentro il viewport e cliccabile, nessuno scroll orizzontale, testo leggibile, niente sovrapposizioni) in un file nuovo `<cartella di lavoro>/fix/<codice>.mjs`, senza toccare i flussi degli agenti:
      `cd <cartella di lavoro>/fix && node SKILL_DIR/scripts/run-flow.mjs --flow <codice>.mjs --out run-<codice> --devices <device del difetto> --strict --no-audit`
      Con `--strict` lo script esce con codice 1 se un passo fallisce.
    Esegui il test: il valore ottenuto nel fallimento deve corrispondere all'`actual`, a `technical` o all'`evidence` del difetto (es. «Rossi Srl», «958px»). Un errore di import, sintassi o selettore non è un rosso valido: sistemalo e rilancia.
-2. **Verde.** Correggi con la modifica minima, sulla causa indicata. Il test passa e rispetto alla linea di base non compaiono nuovi rossi.
+3. **Verde.** Correggi la causa con la modifica più piccola che fa passare **tutti** i casi della mappa. Rispetto alla linea di base non compaiono nuovi rossi.
+   Se un caso resta scoperto perché risolverlo costa altro (un menu che esce dallo schermo, una modifica a una libreria), il difetto non è corretto: fermati e chiedi all'utente, con le alternative e la tua preferita. Un commento nel codice non basta.
+4. **Riguarda.** Apri gli screenshot di ogni caso, sui device della mappa, e controlla l'intera zona modificata: quello che sta intorno non deve essersi spostato, coperto o tagliato. Un difetto causato dalla correzione si corregge subito.
 
 **A fine lista**
 - Riparti da dati puliti se puoi (riavvio dell'app o reset del database di test), poi rilancia i `flow.mjs` degli agenti con `--no-audit` sui device dei difetti corretti. Contano solo i passi legati ai codici corretti: gli altri possono restare rossi per difetti non scelti, non toccarli.
-- Guarda gli screenshot di quei passi. Se vedi un problema nuovo, elencalo nel riepilogo senza correggerlo.
+- Guarda gli screenshot di quei passi. Lo stesso difetto in un altro punto, o uno causato dalle correzioni, si corregge adesso. Un problema diverso e già presente si elenca nel riepilogo.
 - Togli i file prodotti dall'app durante la verifica (log, upload di prova).
 - Riepilogo all'utente, una riga per codice:
-  `<codice> · <esito: corretto e verificato | aperto> · test <percorso> (rosso con <valore>) · correzione <file> · verifica <passo e screenshot>`
+  `<codice> · <esito: corretto e verificato | aperto> · test <percorso> (rosso con <valore>) · correzione <file> · casi verificati <stati e device> · verifica <passo e screenshot>`
   poi i file toccati, i test grafici rimasti fuori dal progetto (nella cartella di lavoro) e i problemi nuovi notati.
 - Niente commit senza l'ok dell'utente.
 
@@ -136,4 +145,6 @@ Leggi i difetti da `report-data.json`: ognuno ha causa, passi, atteso, ottenuto 
 | Gravità cambiata a mano nel report | La gravità viene dal `rule` dell'agente; se è sbagliato, chiedi all'agente di cambiarlo |
 | Campi mancanti completati dalla sessione | Rimanda all'agente con `SendMessage` |
 | Correzione senza test rosso | Prima il test che fallisce, poi il codice |
+| Corretto solo il caso fotografato | Mappa degli stati e dei device, poi test su tutti |
+| Caso scoperto lasciato in un commento | Chiedi all'utente prima di chiudere il difetto |
 | Test grafici lanciati senza richiesta dell'utente | Il testatore parte solo su richiesta esplicita |

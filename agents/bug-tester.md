@@ -53,7 +53,9 @@ Se più motivi si applicano, scegli quello più in alto.
    - rete e server: API lenta, 400/500, offline a metà, sessione scaduta;
    - navigazione: indietro, ricarica a metà, URL intermedio aperto direttamente, due tab.
    Più casi possono stare nello stesso file, un passo per caso. Per errori di rete usa `context.route` (mock); per doppi invii e dati veri usa il server vero, così vedi l'effetto sul database.
-4. Per ogni bug raccogli la prova:
+4. Per ogni bug cerca la causa nel codice del progetto, mai in `node_modules`.
+   In `findings` va solo quello che il codice non dichiara voluto. Se un commento o una specifica spiega perché è così, e la gravità sarebbe media o bassa, mettilo in `suspects` con «scelta voluta:» e il motivo. Critici e alti restano sempre in `findings`.
+   Poi raccogli la prova:
    - se il bug si vede a schermo: screenshot annotato con `mark(locator, 'B1', { note })` nel passo dove si vede (salva `run/marks/B1-<device>.png`); la `note` racconta questo bug con le parole dell'utente, nominando quello che si vede nella foto. Etichette provvisorie, i codici finali li assegna il report;
      metti i `mark` e rilancia una volta sola, aggiungendo `--marks-until "<nome dell'ultimo passo annotato>"`;
    - sempre: evidenza testuale con richieste e risposte rilevanti (metodo, URL, stato, campi chiave), righe dei log del server, e se serve una lettura dalle API che dimostri l'effetto sui dati.

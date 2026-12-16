@@ -68,10 +68,10 @@ Se più motivi si applicano, scegli quello più in alto.
    };
    ```
    Ogni passo riceve `{ page, context, expect, mark, device, touch }` di Playwright e riparte da dove è arrivato il precedente. Il login è il primo passo. Se un'azione fallisce il flusso si ferma, se fallisce un `expect` continua.
-   Per esplorare usa un flusso con pochi passi. Qui c'è tutto quello che serve per usare gli script: non aprirli.
-3. Prima solo desktop per sistemare lo script, poi tutti i device del brief in un solo lancio:
-   `cd <cartella> && node <SKILL_DIR>/scripts/run-flow.mjs --flow flow.mjs --out run --devices desktop`
+   Qui c'è tutto quello che serve per usare gli script: non aprirli.
+3. Hai **2 corse nel browser** in tutto: una completa, subito con tutti i passi e tutti i device del brief (girano in parallelo), e una per le prove annotate al punto 5.
    `cd <cartella> && node <SKILL_DIR>/scripts/run-flow.mjs --flow flow.mjs --out run --devices <device del brief, separati da virgola>`
+   La corsa completa si ripete solo se si è interrotta per un errore nello script. Un dubbio che resta va in `unverified`.
    Ogni azione aspetta al massimo 5 secondi: se una pagina è più lenta, passa un `timeout` a quella `waitFor`.
    Hover e focus si controllano da soli a fine corsa, sull'`url` del flusso (`hover` e `focus` in `report.json`).
    Oltre a questi, vale ogni nome del catalogo Playwright («iPhone 15 Pro», «Galaxy S9+»).
@@ -81,7 +81,8 @@ Se più motivi si applicano, scegli quello più in alto.
    Un difetto visto solo in panoramica va confermato a grandezza normale prima di segnalarlo.
    Gli screenshot sono a risoluzione normale. Se un dettaglio non è chiaro, ingrandisci solo quell'elemento con `await page.locator('…').screenshot({ path: 'run/dettaglio.png' })` in un passo.
    Apri `run/report.json` solo per cercare una voce precisa.
-5. Per ogni difetto trova la causa: cerca il selettore con `grep` e apri solo quel punto del file.
+5. Per ogni difetto trova la causa: cerca il selettore con `grep` nel codice del progetto e apri solo quel punto del file. `node_modules` e le librerie non si aprono: se la causa è lì, o non esce alla prima ricerca, `cause` indica il componente del progetto che mostra il difetto.
+   In `findings` va solo quello che il codice non dichiara voluto. Se un commento o una specifica spiega perché è così, e la gravità sarebbe media o bassa, mettilo in `suspects` con «scelta voluta:» e il motivo. Critici e alti restano sempre in `findings`.
    Prove annotate: aggiungi **tutti** i `mark` dei difetti critici, alti e medi in `flow.mjs` e rilancia **una volta sola**, con i soli device interessati, fino all'ultimo passo annotato:
    `cd <cartella> && node <SKILL_DIR>/scripts/run-flow.mjs --flow flow.mjs --out run --devices <device interessati> --marks-until "<nome dell'ultimo passo annotato>"`
    Controlla le prove dai file in `run/marks/vista/`; nel report va il percorso in `run/marks/`.
