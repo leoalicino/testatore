@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eventi</title>
+<style>
+  body { margin: 0; padding: 24px; font: 16px system-ui; color: #222; background: #f4f4f2; }
+  .tabs { display: flex; gap: 16px; margin: 16px 0; }
+  .tabs button { font-size: 20px; padding: 8px; border: 0; border-radius: 5px; background: #fff; color: #222; opacity: .5; }
+  .tabs button.active { opacity: 1; box-shadow: 0 1px 3px #0003; }
+  .card { background: #fff; padding: 16px; margin-bottom: 12px; border-radius: 6px; }
+  .total { color: #f1f1f1; }
+  .actions { width: 150px; overflow: hidden; white-space: nowrap; }
+  .actions button { width: 220px; text-align: right; padding: 10px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; padding-right: 130px; margin-bottom: 16px; }
+  .filters button { width: 125px; padding: 8px; border: 0; border-radius: 99px; background: #dfe3e8; color: #222; }
+  .backdrop { position: fixed; inset: 0; background: #0003; }
+  .menu { position: fixed; top: 120px; left: 24px; background: #fff; padding: 16px; }
+</style>
+</head>
+<body>
+  <h1>Eventi</h1>
+  <div class="tabs"><button class="active">Tabella</button><button>Calendario</button></div>
+  <div class="filters"><button>+ Contratto</button><button>+ Responsabile</button></div>
+  <div id="cards"></div>
+  <div class="card">Totale da pagare: <span class="total">1.250,00 euro</span></div>
+  <div class="actions"><button>Conferma evento</button></div>
+  <p><button id="open">Filtri</button></p>
+  <div id="overlay" hidden><div class="backdrop"></div><div class="menu">Contratto</div></div>
+  <script>
+    for (let i = 1; i <= 20; i++) cards.insertAdjacentHTML('beforeend', `<div class="card">Evento ${i} <button>Apri</button></div>`);
+    document.getElementById('open').onclick = () => { overlay.hidden = false; };
+  </script>
+</body>
+</html>

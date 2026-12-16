@@ -1,4 +1,6 @@
 const MAX_PER_TYPE = 10;
+const MIN_CONTRAST = 3;
+const HOVER_TIMEOUT = 300;
 
 function installHelpers() {
   if (window.__tt) return;
@@ -32,17 +34,11 @@ function installHelpers() {
       const [hi, lo] = [lum(seen), lum(bg)].sort((a, b) => b - a);
       return (hi + 0.05) / (lo + 0.05);
     },
-    needed(el) {
-      const cs = getComputedStyle(el);
-      const size = parseFloat(cs.fontSize);
-      const bold = Number(cs.fontWeight) >= 700;
-      return size >= 24 || (bold && size >= 18.66) ? 3 : 4.5;
-    },
   };
 }
 
 
-function inPageAudit({ touch, maxPerType }) {
+function inPageAudit({ touch, maxPerType, minContrast }) {
   const issues = [];
   const counts = {};
   const add = (type, el, detail) => {
@@ -179,8 +175,7 @@ function inPageAudit({ touch, maxPerType }) {
 
   for (const el of all.filter(e => hasOwnText(e) && !e.closest('[disabled],[aria-disabled=true]'))) {
     const ratio = window.__tt.contrast(el);
-    const needed = window.__tt.needed(el);
-    if (ratio && ratio < needed) add('contrasto-basso', el, `${ratio.toFixed(2)}:1, minimo ${needed}:1`);
+    if (ratio && ratio < minContrast) add('contrasto-basso', el, `${ratio.toFixed(2)}:1`);
   }
 
   for (const img of document.images) {
@@ -200,7 +195,7 @@ function inPageAudit({ touch, maxPerType }) {
 
 export async function auditPage(page, { touch }) {
   await page.evaluate(installHelpers);
-  return page.evaluate(inPageAudit, { touch, maxPerType: MAX_PER_TYPE });
+  return page.evaluate(inPageAudit, { touch, maxPerType: MAX_PER_TYPE, minContrast: MIN_CONTRAST });
 }
 
 export async function auditHover(page, maxElements = 30) {
@@ -211,14 +206,14 @@ export async function auditHover(page, maxElements = 30) {
   for (let i = 0; i < count; i++) {
     const target = targets.nth(i);
     const before = await target.evaluate(el => window.__tt.contrast(el)).catch(() => null);
-    if (!(await target.hover({ timeout: 1000 }).then(() => true).catch(() => false))) continue;
+    if (!(await target.hover({ timeout: HOVER_TIMEOUT }).then(() => true).catch(() => false))) continue;
     const after = await target.evaluate(el => {
       const ratio = window.__tt.contrast(el);
       const id = el.id ? '#' + el.id : '';
       const text = (el.innerText || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
       return { ratio, element: `${el.tagName.toLowerCase()}${id}${text ? ` "${text}"` : ''}` };
     }).catch(() => null);
-    if (after?.ratio && after.ratio < 3 && (!before || before >= 3)) {
+    if (after?.ratio && after.ratio < MIN_CONTRAST && (!before || before >= MIN_CONTRAST)) {
       issues.push({ type: 'hover-illeggibile', element: after.element, detail: `contrasto in hover ${after.ratio.toFixed(2)}:1 (a riposo ${before ? before.toFixed(2) : '?'}:1)` });
     }
   }

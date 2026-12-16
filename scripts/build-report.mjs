@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { hasMeasure } from './plain-language.mjs';
 
 const SECTIONS = ['UI', 'BUG'];
 const LEVELS = ['critico', 'alto', 'medio', 'basso'];
@@ -7,9 +8,8 @@ const RULES = {
   UI: {
     'azione-impossibile': 'critico',
     'schermata-rotta': 'alto',
-    'contrasto-sotto-3': 'alto',
+    'testo-illeggibile': 'alto',
     'difetto-visibile': 'medio',
-    'contrasto-sotto-4.5': 'medio',
     'stato-mancante': 'medio',
     'rifinitura': 'basso',
   },
@@ -26,6 +26,7 @@ const RULES = {
   },
 };
 const REQUIRED = ['rule', 'title', 'where', 'expected', 'actual', 'repro', 'cause'];
+const USER_FACING = ['title', 'expected', 'actual', 'look'];
 const REQUIRED_LOW = ['rule', 'title', 'where'];
 const TEMPLATE = new URL('./report-template.html', import.meta.url);
 
@@ -52,6 +53,7 @@ function problems(section, f) {
   const missing = (level === 'basso' ? REQUIRED_LOW : REQUIRED).filter(k => !f[k]);
   const out = missing.map(k => `manca "${k}"`);
   if (level !== 'basso' && !f.proof && !f.evidence) out.push('serve "proof" o "evidence"');
+  out.push(...USER_FACING.filter(k => hasMeasure(f[k])).map(k => `"${k}" contiene misure tecniche: scrivi cosa vede l'utente e sposta le misure in "technical"`));
   if (f.proof && !f.look) out.push('manca "look" (cosa guardare nella prova)');
   if (f.proof && !fs.existsSync(f.proof)) out.push(`prova inesistente ${f.proof}`);
   return out;

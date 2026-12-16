@@ -6,9 +6,10 @@ Due agenti indipendenti, senza il contesto di chi ha scritto il codice, eseguono
 
 ## Funzionalità
 
-- **Test grafici**: layout, responsive, contrasto e stati visivi su mobile (WebKit, Chromium), tablet e desktop.
+- **Test grafici**: layout, responsive, leggibilità e stati visivi, giudicati dal punto di vista dell'utente, su mobile (WebKit, Chromium), tablet e desktop.
 - **Test funzionali**: criteri di accettazione, regressioni, API, effetti sul database e casi limite selezionati per rischio.
 - **Gravità deterministica**: ogni difetto è classificato con un motivo da un insieme chiuso; la gravità (critico, alto, medio, basso) è derivata, non stimata.
+- **Ambito**: il solo ticket o un'intera pagina, in base alla richiesta.
 - **Prove**: screenshot con l'elemento interessato evidenziato, causa (`file:riga`), passi di riproduzione e, per i bug, richieste, risposte e log.
 - **Report**: esito sintetico, priorità, matrice sezioni × gravità, codici univoci (`UI-01`, `BUG-03`) e comando di correzione generato dalla selezione.
 - **Correzione test-first**: per ogni difetto, test che fallisce, correzione minima, verifica nel browser.

@@ -27,9 +27,13 @@ Gli agenti valgono solo se non sono influenzati da questa sessione.
 
 ## 1. Scegli i test e chiedi all'utente
 
+**Ambito**, dalle parole della richiesta:
+- `pagina`: l'utente chiede di controllare una pagina o una schermata. Vale tutto quello che contiene, anche i difetti che c'erano già.
+- `ticket`: l'utente chiede di testare il ticket, il task o le modifiche. Vale quello che il ticket tocca.
+
 Leggi il ticket e i file toccati (`git diff --name-only` o l'elenco del task), poi decidi cosa si può testare:
 
-- **Grafici**: solo se il ticket introduce o modifica qualcosa che si vede (template, componenti, stili, pagine).
+- **Grafici**: se l'ambito è `pagina`, o se il ticket introduce o modifica qualcosa che si vede (template, componenti, stili, pagine).
 - **Bug**: se il ticket ha un comportamento da verificare nel browser (flusso, form, chiamate API). Quasi sempre.
 
 Chiedi all'utente con una domanda a scelta multipla, mostrando **solo i test applicabili**, ognuno con una riga su cosa verificherebbe in questo ticket.
@@ -54,13 +58,16 @@ Le tue istruzioni sono in <SKILL_DIR>/agents/<graphic-tester|bug-tester>.md: leg
 ## Ticket
 <la richiesta originale dell'utente con le sue parole, i criteri di accettazione e le decisioni prese con lui>
 
+## Ambito
+<"ticket", oppure "pagina" con l'elenco delle pagine>
+
 ## App
 URL: <url>
 Accesso e dati di test: <credenziali, utenti, dati; "nessuno" se non servono>
 Log del server: <file o comando; "non disponibili">
 
 ## File toccati
-<elenco, percorsi assoluti>
+<elenco, percorsi assoluti; con ambito "pagina", i file che la compongono>
 
 ## Device
 <solo per l'agente grafico: i device scelti dall'utente>
@@ -90,7 +97,7 @@ Se un agente torna con `Esito: BLOCCATO`, procurati quello che chiede (dall'uten
 ## 5. Correzione dei difetti scelti
 
 Il comando incollato è: `Correggi i difetti del testatore UI-01, BUG-02… Dati del report: <report-data.json>`.
-Leggi i difetti da `report-data.json`: ognuno ha causa, passi, atteso, ottenuto ed evidenza.
+Leggi i difetti da `report-data.json`: ognuno ha causa, passi, atteso, ottenuto e, se servono, dettagli tecnici (`technical`) ed evidenza.
 
 **Prima di iniziare**
 - Esegui i test del progetto e annota quelli già rossi: è la linea di base. Se il progetto non ha un runner, usa quello integrato del linguaggio (`node --test`, `pytest`…) senza aggiungere dipendenze.
@@ -101,14 +108,14 @@ Leggi i difetti da `report-data.json`: ognuno ha causa, passi, atteso, ottenuto 
 1. **Test rosso.**
    - Logica, API, database: test nel progetto, al livello più basso che lo cattura, con il runner del progetto.
      Se la logica non è isolabile (es. legata al DOM), prima un refactor che non cambia il comportamento, difetto compreso, poi il test.
-   - Grafica: un controllo Playwright misurabile (elemento dentro il viewport e cliccabile, nessuno scroll orizzontale, contrasto, niente sovrapposizioni) in un file nuovo `<cartella di lavoro>/fix/<codice>.mjs`, senza toccare i flussi degli agenti:
-     `cd <cartella di lavoro>/fix && node SKILL_DIR/scripts/run-flow.mjs --flow <codice>.mjs --out run-<codice> --devices <device del difetto> --strict`
+   - Grafica: un controllo Playwright misurabile (elemento dentro il viewport e cliccabile, nessuno scroll orizzontale, testo leggibile, niente sovrapposizioni) in un file nuovo `<cartella di lavoro>/fix/<codice>.mjs`, senza toccare i flussi degli agenti:
+     `cd <cartella di lavoro>/fix && node SKILL_DIR/scripts/run-flow.mjs --flow <codice>.mjs --out run-<codice> --devices <device del difetto> --strict --no-audit`
      Con `--strict` lo script esce con codice 1 se un passo fallisce.
-   Esegui il test: il valore ottenuto nel fallimento deve corrispondere all'`actual` o all'`evidence` del difetto (es. «Rossi Srl», «958px»). Un errore di import, sintassi o selettore non è un rosso valido: sistemalo e rilancia.
+   Esegui il test: il valore ottenuto nel fallimento deve corrispondere all'`actual`, a `technical` o all'`evidence` del difetto (es. «Rossi Srl», «958px»). Un errore di import, sintassi o selettore non è un rosso valido: sistemalo e rilancia.
 2. **Verde.** Correggi con la modifica minima, sulla causa indicata. Il test passa e rispetto alla linea di base non compaiono nuovi rossi.
 
 **A fine lista**
-- Riparti da dati puliti se puoi (riavvio dell'app o reset del database di test), poi rilancia i `flow.mjs` degli agenti sui device dei difetti corretti. Contano solo i passi legati ai codici corretti: gli altri possono restare rossi per difetti non scelti, non toccarli.
+- Riparti da dati puliti se puoi (riavvio dell'app o reset del database di test), poi rilancia i `flow.mjs` degli agenti con `--no-audit` sui device dei difetti corretti. Contano solo i passi legati ai codici corretti: gli altri possono restare rossi per difetti non scelti, non toccarli.
 - Guarda gli screenshot di quei passi. Se vedi un problema nuovo, elencalo nel riepilogo senza correggerlo.
 - Togli i file prodotti dall'app durante la verifica (log, upload di prova).
 - Riepilogo all'utente, una riga per codice:
