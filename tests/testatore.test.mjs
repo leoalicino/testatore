@@ -108,3 +108,45 @@ test('il report prende il titolo da --title', () => {
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'report-data.json'), 'utf8')).title, 'Flusso ordine');
 });
+
+const pngWidth = file => fs.readFileSync(file).readUInt32BE(16);
+
+test('gli screenshot dei passi sono a risoluzione normale, le prove a risoluzione piena', () => {
+  const { out, report } = runFlow('--no-audit');
+  assert.equal(pngWidth(report.results[0].steps[0].screenshot), 1440);
+  assert.equal(pngWidth(path.join(out, 'marks/G1-desktop.png')), 2880);
+  assert.equal(pngWidth(path.join(out, 'marks/vista/G1-desktop.png')), 1440);
+});
+
+test('a fine corsa stampa un riassunto breve dei controlli', () => {
+  const { stdout } = runFlow();
+  assert.match(stdout, /Indizi dai controlli/);
+  assert.match(stdout, /contrasto-basso/);
+  assert.ok(stdout.length < 4000, `riassunto di ${stdout.length} caratteri`);
+});
+
+test('un expect senza confronto fa fallire il passo, uno completo no', () => {
+  const dir = tempDir();
+  const flow = path.join(dir, 'flow.mjs');
+  fs.writeFileSync(flow, `export default { url: 'about:blank', steps: [
+    { name: 'incompleto', run: async ({ expect }) => { expect(1 === 2, 'uguali'); } },
+    { name: 'completo', run: async ({ page, expect }) => { expect(1).toBe(1); await expect(page).toHaveURL('about:blank'); expect(1).not.toBe(2); } },
+  ] };`);
+  const out = path.join(dir, 'run');
+  run('run-flow.mjs', ['--flow', flow, '--out', out, '--devices', 'desktop', '--no-audit']);
+  const { steps } = JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8')).results[0];
+  assert.deepEqual(steps.map(s => s.ok), [false, true]);
+  assert.match(steps[0].error, /senza confronto/);
+});
+
+test('crea una panoramica con tutti i passi a metà scala', () => {
+  const { report, stdout } = runFlowOn('desktop,mobile-webkit,tablet');
+  assert.equal(report.overviews.length, 1);
+  assert.ok(fs.existsSync(report.overviews[0]));
+  assert.ok(pngWidth(report.overviews[0]) <= 2430);
+  assert.match(stdout, /Panoramica/);
+});
+
+test('--no-audit non crea la panoramica', () => {
+  assert.deepEqual(runFlow('--no-audit').report.overviews, []);
+});

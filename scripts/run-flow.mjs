@@ -6,6 +6,9 @@ import { pathToFileURL } from 'node:url';
 import { auditPage, auditFocus, auditHover } from './audit.mjs';
 import { markElement } from './mark.mjs';
 import { notesWithMeasures } from './plain-language.mjs';
+import { summarize } from './summary.mjs';
+import { createStrictExpect } from './strict-expect.mjs';
+import { buildOverviews } from './overview.mjs';
 
 const SKILL_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const PLAYWRIGHT_HOMES = [process.env.TESTATORE_PLAYWRIGHT, SKILL_DIR, path.join(os.homedir(), '.claude/tools/playwright')].filter(Boolean);
@@ -116,6 +119,7 @@ async function runDevice(deviceName, flow, { out, audit, marksUntil }) {
   const page = await context.newPage();
   const auditing = audit && !marksUntil;
   const seenIssues = new Set();
+  const { expect: strictExpect, takeIncomplete } = createStrictExpect(expect);
   const consoleErrors = [];
   const failedRequests = [];
   page.on('console', m => m.type() === 'error' && consoleErrors.push(m.text()));
@@ -124,8 +128,8 @@ async function runDevice(deviceName, flow, { out, audit, marksUntil }) {
 
   const result = { device: deviceName, steps: [], consoleErrors, failedRequests, hover: [], focus: null, marks: [] };
   const mark = async (target, label, options) => {
-    const file = await markElement(page, target, label, path.join(out, 'marks', `${label}-${deviceName}.png`), options);
-    result.marks.push({ label, file });
+    const { file, preview } = await markElement(page, target, label, path.join(out, 'marks', `${label}-${deviceName}.png`), options);
+    result.marks.push({ label, file, preview });
     return file;
   };
   await page.goto(flow.url);
@@ -134,16 +138,20 @@ async function runDevice(deviceName, flow, { out, audit, marksUntil }) {
     const name = slug(index, step.name);
     const entry = { step: name, ok: true, audit: [] };
     try {
-      await step.run({ page, context, expect, mark, device: deviceName, touch: device.touch });
+      await step.run({ page, context, expect: strictExpect, mark, device: deviceName, touch: device.touch });
       await waitForQuietNetwork(page);
     } catch (error) {
       entry.ok = false;
       entry.assertion = Boolean(error.matcherResult);
       entry.error = error.message.split('\n').slice(0, 6).join('\n');
     }
+    const incompleteExpects = takeIncomplete();
+    if (entry.ok && incompleteExpects) {
+      Object.assign(entry, { ok: false, assertion: true, error: `${incompleteExpects} expect senza confronto: non controllano nulla. Usa per esempio expect(valore).toBe(atteso).` });
+    }
     if (!marksUntil) {
       entry.screenshot = path.join(dir, name + '.png');
-      await page.screenshot({ path: entry.screenshot, fullPage: true, animations: 'disabled' });
+      await page.screenshot({ path: entry.screenshot, fullPage: true, animations: 'disabled', scale: 'css' });
     }
     if (auditing) entry.audit = skipAlreadySeen(await auditPage(page, { touch: device.touch }), seenIssues);
     result.steps.push(entry);
@@ -191,12 +199,26 @@ async function buildSheets(results, out) {
   return sheets;
 }
 
+async function buildOverviewImages(results, sheets, out) {
+  const isNarrow = r => findDevice(r.device).options.viewport.width < 1200;
+  const separate = results.filter(r => !sheets.length || !isNarrow(r));
+  const tiles = [
+    ...sheets.map(file => ({ title: `${path.basename(file, '.png')} · device stretti`, file })),
+    ...separate.flatMap(r => r.steps.map(s => ({ title: `${s.step} · ${r.device}`, file: s.screenshot }))),
+  ];
+  const browser = await chromium.launch();
+  const overviews = await buildOverviews(browser, tiles, out);
+  await browser.close();
+  return overviews;
+}
+
 const args = parseArgs(process.argv.slice(2));
 fs.mkdirSync(args.out, { recursive: true });
 const flow = await loadFlow(args);
 const results = await Promise.all(args.devices.map(deviceName => runDevice(deviceName, flow, args)));
 const sheets = args.marksUntil ? [] : await buildSheets(results, args.out);
-if (!args.marksUntil) fs.writeFileSync(path.join(args.out, 'report.json'), JSON.stringify({ flow: args.flow, url: flow.url, results, sheets }, null, 2));
+const overviews = args.audit && !args.marksUntil ? await buildOverviewImages(results, sheets, args.out) : [];
+if (!args.marksUntil) fs.writeFileSync(path.join(args.out, 'report.json'), JSON.stringify({ flow: args.flow, url: flow.url, results, sheets, overviews }, null, 2));
 
 for (const r of results) {
   const failed = r.steps.filter(s => !s.ok);
@@ -204,7 +226,10 @@ for (const r of results) {
   console.log(`${r.device}: ${r.steps.length}/${flow.steps.length} passi, ${failed.length} falliti, ${issues} segnalazioni di layout, ${r.consoleErrors.length} errori console, ${r.failedRequests.length} richieste fallite${r.focus ? `, ${r.focus.length} elementi senza focus visibile` : ''}`);
   for (const s of failed) console.log(`  ${s.assertion ? 'ATTESA NON RISPETTATA' : 'INTERROTTO'} ${s.step}: ${s.error}`);
 }
-for (const m of results.flatMap(r => r.marks)) console.log(`Prova annotata ${m.label}: ${m.file}`);
+for (const m of results.flatMap(r => r.marks)) console.log(`Prova annotata ${m.label}: ${m.file} (da guardare: ${m.preview})`);
+const summary = args.marksUntil ? '' : summarize(results);
+if (summary) console.log(summary);
 if (!args.marksUntil) console.log(`Report: ${path.join(args.out, 'report.json')}`);
+for (const overview of overviews) console.log(`Panoramica: ${overview}`);
 if (sheets.length) console.log(`Device stretti affiancati per passo: ${path.join(args.out, 'sheets')} (desktop: screenshot nella sua cartella)`);
 if (args.strict && results.some(r => r.steps.some(s => !s.ok))) process.exit(1);

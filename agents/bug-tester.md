@@ -38,12 +38,14 @@ Se più motivi si applicano, scegli quello più in alto.
 
 ## Procedura
 
-1. Leggi richiesta e file. Elenca cosa deve funzionare e le funzioni a rischio di regressione.
+1. Leggi la richiesta e le parti dei file che contengono il comportamento da provare, cercandole con `grep`. Elenca cosa deve funzionare e le funzioni a rischio di regressione.
 2. Scrivi `<cartella>/flow.mjs` con un passo per azione e un `expect` per ogni criterio, ed eseguilo su desktop:
    `cd <cartella> && node <SKILL_DIR>/scripts/run-flow.mjs --flow flow.mjs --out run --devices desktop --no-audit`
    Ogni azione aspetta al massimo 5 secondi: se una pagina è più lenta, passa un `timeout` a quella `waitFor`.
    Struttura: `export default { url, steps: [{ name, run: async ({ page, context, expect, mark }) => {} }] }`.
-   Un `expect` fallito viene registrato e il flusso continua. Aggiungi `mobile-webkit` solo per i casi legati al tocco o alla tastiera virtuale.
+   Gli `expect` sono quelli di Playwright e finiscono sempre con un confronto: `expect(await righe.count()).toBe(1)`, `await expect(locator).toHaveText('37,50 €')`.
+   Ogni passo riparte da dove è arrivato il precedente. Un `expect` fallito viene registrato e il flusso continua, un'azione fallita lo ferma. A fine corsa trovi stampati errori console e richieste fallite.
+   Qui c'è tutto quello che serve per usare gli script: non aprirli. Aggiungi `mobile-webkit` solo per i casi legati al tocco o alla tastiera virtuale.
 3. Scegli **al massimo 3 casi limite**, i più rischiosi per questo ambito, da:
    - azioni ripetute: doppio click, doppio invio, click mentre carica;
    - dati: vuoti, lunghissimi, caratteri speciali e HTML, apostrofi, numeri negativi, zero o enormi, decimali con la virgola, date al limite (fine anno, fuso);

@@ -55,7 +55,8 @@ Se più motivi si applicano, scegli quello più in alto.
 
 ## Procedura
 
-1. Leggi richiesta e file. Elenca schermate e stati nell'ambito e scegli **al massimo 10 passi**, dai più usati e più a rischio. Quelli esclusi vanno in `unverified`.
+1. Leggi la richiesta. Del codice ti serve solo sapere come arrivare alle schermate: cerca con `grep` percorsi, testi dei pulsanti e selettori. I file interi si aprono al punto 5, e solo per i difetti trovati.
+   Elenca schermate e stati nell'ambito e scegli **al massimo 10 passi**, dai più usati e più a rischio. Quelli esclusi vanno in `unverified`.
    Lista vuota, errore e caricamento entrano se il ticket li introduce o li modifica, o se l'ambito è `pagina` o `flusso`.
 2. Scrivi `<cartella>/flow.mjs`, un passo per schermata o stato da fotografare:
    ```js
@@ -66,6 +67,8 @@ Se più motivi si applicano, scegli quello più in alto.
      ],
    };
    ```
+   Ogni passo riceve `{ page, context, expect, mark, device, touch }` di Playwright e riparte da dove è arrivato il precedente. Il login è il primo passo. Se un'azione fallisce il flusso si ferma, se fallisce un `expect` continua.
+   Per esplorare usa un flusso con pochi passi. Qui c'è tutto quello che serve per usare gli script: non aprirli.
 3. Prima solo desktop per sistemare lo script, poi tutti i device del brief in un solo lancio:
    `cd <cartella> && node <SKILL_DIR>/scripts/run-flow.mjs --flow flow.mjs --out run --devices desktop`
    `cd <cartella> && node <SKILL_DIR>/scripts/run-flow.mjs --flow flow.mjs --out run --devices <device del brief, separati da virgola>`
@@ -73,9 +76,15 @@ Se più motivi si applicano, scegli quello più in alto.
    Hover e focus si controllano da soli a fine corsa, sull'`url` del flusso (`hover` e `focus` in `report.json`).
    Oltre a questi, vale ogni nome del catalogo Playwright («iPhone 15 Pro», «Galaxy S9+»).
    Device disponibili: `mobile-webkit`, `mobile-chromium` (390×844), `tablet` (768×1024), `tablet-landscape`, `desktop` (1440×900).
-4. Leggi `run/report.json` (controlli automatici, errori console) e guarda `run/sheets/` (device stretti affiancati) e `run/desktop/`.
-5. Prove annotate: aggiungi **tutti** i `mark` dei difetti critici, alti e medi in `flow.mjs` e rilancia **una volta sola**, con i soli device interessati, fino all'ultimo passo annotato:
+4. Parti dal riassunto stampato a fine corsa (indizi, errori console, richieste fallite). Poi guarda tutte le `run/panoramica-*.png`: ogni passo su ogni device, a metà scala.
+   Dalla panoramica decidi quali passi aprire a grandezza normale, **una volta sola** ciascuno: quelli con un sospetto, un indizio, testo fitto o la scritta «CONTINUA», più la schermata principale su ogni formato. Sono in `run/sheets/` (device stretti affiancati) e `run/desktop/`. Gli altri non si aprono.
+   Un difetto visto solo in panoramica va confermato a grandezza normale prima di segnalarlo.
+   Gli screenshot sono a risoluzione normale. Se un dettaglio non è chiaro, ingrandisci solo quell'elemento con `await page.locator('…').screenshot({ path: 'run/dettaglio.png' })` in un passo.
+   Apri `run/report.json` solo per cercare una voce precisa.
+5. Per ogni difetto trova la causa: cerca il selettore con `grep` e apri solo quel punto del file.
+   Prove annotate: aggiungi **tutti** i `mark` dei difetti critici, alti e medi in `flow.mjs` e rilancia **una volta sola**, con i soli device interessati, fino all'ultimo passo annotato:
    `cd <cartella> && node <SKILL_DIR>/scripts/run-flow.mjs --flow flow.mjs --out run --devices <device interessati> --marks-until "<nome dell'ultimo passo annotato>"`
+   Controlla le prove dai file in `run/marks/vista/`; nel report va il percorso in `run/marks/`.
    Salva solo le prove: screenshot e `report.json` del passo 3 restano.
    Usa il parametro `device` per annotare solo dove il difetto c'è:
    ```js

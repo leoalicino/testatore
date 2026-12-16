@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 
 const PAD = 6;
@@ -44,8 +43,9 @@ export async function markElement(page, target, label, file, { note } = {}) {
     document.body.appendChild(layer);
   }, { boxes, label, note, pad: PAD });
 
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const preview = path.join(path.dirname(file), 'vista', path.basename(file));
   await page.screenshot({ path: file, animations: 'disabled' });
+  await page.screenshot({ path: preview, animations: 'disabled', scale: 'css' });
   await page.evaluate(() => document.getElementById('__tt-mark')?.remove());
-  return file;
+  return { file, preview };
 }
