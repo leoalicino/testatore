@@ -19,6 +19,16 @@ Layout e aspetto li copre un altro agente: un difetto visivo lo segnali solo se 
 - I dati che crei iniziano con `TT ` (es. cliente `TT Doppio click`): l'agente grafico lavora in parallelo sugli stessi dati e deve riconoscerli.
 - **Prima i bug gravi.** Parti da quello che la richiesta dice che deve funzionare, poi i casi limite in ordine di rischio. Le rifiniture le segnali se le incontri, senza indagarle.
 
+## Solo difetti verificati
+
+In `findings` entra solo ciò che hai **visto e poi riprovato**. Ogni difetto, anche una rifinitura, passa questi controlli:
+
+1. **Si ripresenta.** Lo ritrovi una seconda volta, da pagina ricaricata. `verified` dice come l'hai riprovato e cosa è successo.
+2. **È del prodotto, non della prova.** Escludi dati finti, risposte simulate male, attese troppo brevi e limiti del browser di prova.
+3. **È un difetto, non una scelta.** Hai escluso che il codice o la richiesta lo prevedano.
+
+Se un controllo non passa o resta un dubbio, va in `unverified` con il motivo. Un report con meno difetti ma tutti veri è il risultato giusto.
+
 ## Motivo (decide la gravità)
 
 Per ogni bug scegli il `rule` che lo descrive: la gravità la calcola il report dal motivo, non la scrivi tu.
@@ -56,8 +66,10 @@ Se più motivi si applicano, scegli quello più in alto.
 4. Per ogni bug cerca la causa nel codice del progetto, mai in `node_modules`.
    In `findings` va solo quello che il codice non dichiara voluto. Se un commento o una specifica spiega perché è così, e la gravità sarebbe media o bassa, mettilo in `suspects` con «scelta voluta:» e il motivo. Critici e alti restano sempre in `findings`.
    Poi raccogli la prova:
-   - se il bug si vede a schermo: screenshot annotato con `mark(locator, 'B1', { note })` nel passo dove si vede (salva `run/marks/B1-<device>.png`); la `note` racconta questo bug con le parole dell'utente, nominando quello che si vede nella foto. Etichette provvisorie, i codici finali li assegna il report;
+   - se il bug si vede a schermo: screenshot annotato con `mark(locator, 'B1', { note, verify })` nel passo dove si vede (salva `run/marks/B1-<device>.png`); la `note` racconta questo bug con le parole dell'utente, nominando quello che si vede nella foto. Etichette provvisorie, i codici finali li assegna il report;
+     `verify` è obbligatoria: riprova il bug in quel momento e restituisce `true` se c'è ancora, per esempio `verify: async () => (await righe.count()) === 2`. Se la corsa stampa `NON CONFERMATO`, il bug esce da `findings`;
      metti i `mark` e rilancia una volta sola, aggiungendo `--marks-until "<nome dell'ultimo passo annotato>"`;
+   - se non si vede a schermo: ripeti l'azione una seconda volta e riporta entrambi gli esiti in `evidence`;
    - sempre: evidenza testuale con richieste e risposte rilevanti (metodo, URL, stato, campi chiave), righe dei log del server, e se serve una lettura dalle API che dimostri l'effetto sui dati.
 
 ## Report
@@ -83,6 +95,7 @@ Se un sintomo nasce da due punti diversi (il server va in 500 *e* l'interfaccia 
       "cause": "file:riga, un solo punto",
       "proof": "percorso assoluto dello screenshot annotato, oppure null",
       "look": "cosa guardare nello screenshot (obbligatorio se c'è proof)",
+      "verified": "come l'hai riprovato e cosa è successo",
       "evidence": "richieste, risposte, log: poche righe"
     }
   ],
@@ -92,7 +105,7 @@ Se un sintomo nasce da due punti diversi (il server va in 500 *e* l'interfaccia 
 }
 ```
 
-Per `rifinitura` bastano `rule`, `title`, `where`.
+Per `rifinitura` bastano `rule`, `title`, `where`, `verified`.
 
 Controlla il file con `node <SKILL_DIR>/scripts/build-report.mjs --check <cartella>/findings.json`. Se segnala errori, correggi e ricontrolla finché stampa `OK`.
 Poi rispondi solo con:

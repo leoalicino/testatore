@@ -34,6 +34,19 @@ Esempio: due schede, «Tabella» piena e «Calendario» più chiara. «Tabella»
 Controesempio: un totale grigio chiarissimo su bianco, che nello screenshot quasi sparisce. Non comunica nessuno stato e l'utente non legge la cifra: `testo-illeggibile`.
 Altro difetto vero: su telefono due filtri finiscono uno sotto l'altro anche se starebbero affiancati, e la tabella scende. Non blocca nulla, ma si nota e toglie spazio: `difetto-visibile`.
 
+## Solo difetti verificati
+
+In `findings` entra solo ciò che hai **visto e poi riprovato**. Ogni difetto, anche una rifinitura, passa questi controlli:
+
+1. **Si ripresenta.** Lo ritrovi una seconda volta, da pagina ricaricata. `verified` dice come l'hai riprovato e cosa è successo.
+2. **È del prodotto, non della prova.** Escludi dati finti, risposte simulate male, attese troppo brevi e limiti del browser di prova.
+3. **È un difetto, non una scelta.** Hai escluso che il codice o la richiesta lo prevedano.
+
+Se un controllo non passa o resta un dubbio, va in `unverified` con il motivo. Un report con meno difetti ma tutti veri è il risultato giusto.
+
+Se un difetto si vede in un solo motore (solo WebKit o solo Chromium), cerca nel codice l'effetto che manca: sfocatura, sfondo, font. Se il codice lo prevede, il limite può essere del browser di prova: `unverified`, da guardare su un dispositivo vero.
+Limite noto: il WebKit di prova **non disegna `backdrop-filter`**, mentre Safari su iPhone sì. Barre, menu e intestazioni che lo usano sembrano trasparenti solo qui: giudicali su `mobile-chromium` o `desktop`, e se il problema non c'è lì non è un difetto.
+
 ## Motivo (decide la gravità)
 
 Per ogni difetto scegli il `rule` che lo descrive: la gravità la calcola il report dal motivo, non la scrivi tu.
@@ -91,15 +104,19 @@ Se più motivi si applicano, scegli quello più in alto.
    ```js
    { name: 'importo', run: async ({ page, mark, device }) => {
      await page.getByLabel('Importo').fill('120');
-     if (device === 'mobile-webkit') await mark(page.getByRole('button', { name: 'Emetti' }), 'G1', { note: 'Emetti è sotto la barra' });
+     if (device === 'mobile-webkit') await mark(page.getByRole('button', { name: 'Emetti' }), 'G1', {
+       note: 'Emetti è sotto la barra',
+       verify: () => page.getByRole('button', { name: 'Emetti' }).click({ trial: true, timeout: 1000 }).then(() => false, () => true),
+     });
    } },
    ```
-   `mark(locator, etichetta, { note })` riquadra l'elemento, salva `run/marks/<etichetta>-<device>.png` e stampa il percorso. Etichette provvisorie (G1, G2…): i codici finali li assegna il report.
+   `verify` è obbligatoria: riprova il difetto in quel momento e restituisce `true` se c'è ancora. Misura proprio quel difetto (elemento coperto, testo più largo del box, due riquadri che si sovrappongono), non che l'elemento esista. Se la corsa stampa `NON CONFERMATO`, il difetto esce da `findings` e il controllo finale lo rifiuta.
+   `mark(locator, etichetta, { note, verify })` riquadra l'elemento, salva `run/marks/<etichetta>-<device>.png` e stampa il percorso. Etichette provvisorie (G1, G2…): i codici finali li assegna il report.
    Riquadra l'elemento **colpito**, non tutta la zona: il pulsante coperto, la colonna tagliata, il badge illeggibile.
    `mark` non scorre in orizzontale: un elemento tagliato fuori schermo resta tagliato nella prova.
    La `note` è la frase che l'utente legge sulla foto: dice il problema con parole sue («Il pulsante Emetti è nascosto dalla barra»). Con una misura dentro, lo script si rifiuta di partire.
    Se l'elemento è nascosto o coperto, o il difetto è un'assenza, la `note` dice cosa manca o dov'è.
-6. Per le rifiniture usa come prova lo screenshot del passo, senza annotazione.
+6. Per le rifiniture usa come prova lo screenshot del passo, senza annotazione, dopo averlo guardato a grandezza normale.
 
 ## Report
 
@@ -123,6 +140,7 @@ Sintomi diversi della stessa causa (l'email lunga che si sovrappone a «Elimina�
       "cause": "file:riga della regola CSS o del markup che lo provoca",
       "proof": "percorso assoluto dello screenshot annotato",
       "look": "cosa guardare nello screenshot, in una frase",
+      "verified": "come l'hai riprovato e cosa è successo",
       "technical": "misure e dettagli per chi corregge (facoltativo)"
     }
   ],
@@ -132,7 +150,7 @@ Sintomi diversi della stessa causa (l'email lunga che si sovrappone a «Elimina�
 }
 ```
 
-Per `rifinitura` bastano `rule`, `title`, `where`, `proof`, `look`.
+Per `rifinitura` bastano `rule`, `title`, `where`, `proof`, `look`, `verified`.
 
 Controlla il file con `node <SKILL_DIR>/scripts/build-report.mjs --check <cartella>/findings.json`. Se segnala errori, correggi e ricontrolla finché stampa `OK`.
 Poi rispondi solo con:

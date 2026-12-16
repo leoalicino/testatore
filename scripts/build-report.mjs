@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { hasMeasure } from './plain-language.mjs';
+import { isRefuted } from './verifications.mjs';
 
 const SECTIONS = ['UI', 'BUG'];
 const LEVELS = ['critico', 'alto', 'medio', 'basso'];
@@ -25,9 +26,9 @@ const RULES = {
     'rifinitura': 'basso',
   },
 };
-const REQUIRED = ['rule', 'title', 'where', 'expected', 'actual', 'repro', 'cause'];
+const REQUIRED = ['rule', 'title', 'where', 'expected', 'actual', 'repro', 'cause', 'verified'];
 const USER_FACING = ['title', 'expected', 'actual', 'look'];
-const REQUIRED_LOW = ['rule', 'title', 'where'];
+const REQUIRED_LOW = ['rule', 'title', 'where', 'verified'];
 const TEMPLATE = new URL('./report-template.html', import.meta.url);
 
 function parseArgs(argv) {
@@ -56,6 +57,7 @@ function problems(section, f) {
   out.push(...USER_FACING.filter(k => hasMeasure(f[k])).map(k => `"${k}" contiene misure tecniche: scrivi cosa vede l'utente e sposta le misure in "technical"`));
   if (f.proof && !f.look) out.push('manca "look" (cosa guardare nella prova)');
   if (f.proof && !fs.existsSync(f.proof)) out.push(`prova inesistente ${f.proof}`);
+  else if (f.proof && isRefuted(f.proof)) out.push('la seconda prova non ha confermato il difetto: toglilo o mettilo in "unverified"');
   return out;
 }
 

@@ -18,7 +18,7 @@ Gli agenti valgono solo se non sono influenzati da questa sessione.
 
 - Lanciali come agenti **nuovi** (`subagent_type: general-purpose`). Mai `fork` né agenti che ereditano il contesto.
 - Il brief contiene solo quello che l'app deve fare. Fuori: cosa hai implementato, cosa hai verificato, dubbi, correzioni, punti da "controllare bene".
-- Non filtrare né riclassificare i loro risultati: togli solo i duplicati. Se pensi che una segnalazione sia un falso positivo, lasciala e dillo all'utente in chat.
+- Non filtrare né riclassificare i loro risultati: togli solo i duplicati. Un dubbio su una segnalazione lo risolve l'agente, al punto 4.
 
 | Agente | Istruzioni | Modello | Sezione |
 |---|---|---|---|
@@ -86,16 +86,18 @@ Se un agente torna con `Esito: BLOCCATO`, procurati quello che chiede (dall'uten
 ## 4. Report
 
 1. Leggi i `findings.json`. Se lo stesso problema compare in entrambi, tienilo nella sezione della sua causa e toglilo dall'altro file.
-2. Genera il report, passando solo i file dei test eseguiti:
+2. Controlla le prove prima di mostrarle all'utente: per ogni difetto sopra `basso` apri la foto (`vista/` accanto a `proof`) e verifica che si veda quello che dice il titolo; senza foto, che `evidence` lo dimostri.
+   Se la prova non basta, rimandalo all'agente con `SendMessage`, citando solo il dubbio: lo dimostra meglio o lo sposta in `unverified`. Decide lui, tu non lo togli.
+3. Genera il report, passando solo i file dei test eseguiti:
    `node SKILL_DIR/scripts/build-report.mjs --out <cartella di lavoro> --title "<cosa hai testato, in breve>" --devices "<device>" <cartella>/grafici/findings.json <cartella>/bug/findings.json`
    Lo script calcola la gravità dal motivo (`rule`) scelto dall'agente, ordina, assegna i codici (`UI-01`…, `BUG-01`…), copia le prove in `prove/` e scrive `report.html` e `report-data.json`.
    Se rifiuta un file (campi mancanti, motivo non valido), rimanda gli errori all'agente che l'ha scritto con `SendMessage` e rigenera: non completare tu i campi.
-3. Apri `report.html` (`open` su macOS, `xdg-open` su Linux) e scrivi in chat, in quest'ordine:
+4. Apri `report.html` (`open` su macOS, `xdg-open` su Linux) e scrivi in chat, in quest'ordine:
    - il percorso assoluto di `report.html`;
    - l'esito: pronto o non pronto, con i conteggi per gravità;
    - codice e titolo dei critici e degli alti;
-   - eventuali falsi positivi sospetti, con il motivo.
-4. Non correggere nulla: l'utente seleziona i difetti nel report e incolla il comando copiato.
+   - quanti dubbi sono rimasti in «Non verificato», con una riga su quelli che contano.
+5. Non correggere nulla: l'utente seleziona i difetti nel report e incolla il comando copiato.
 
 **Gravità**: critico = cosa grave, l'utente è bloccato o perde dati; alto = si nota subito e ostacola davvero l'uso; medio = si nota, ma si va avanti; basso = rifinitura.
 

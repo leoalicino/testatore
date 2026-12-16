@@ -30,7 +30,7 @@ function runFlowOn(devices, ...extra) {
 
 const finding = overrides => ({
   rule: 'difetto-visibile', title: 'Il pulsante Conferma è tagliato', where: 'desktop · eventi', expected: 'Il testo si legge intero',
-  actual: 'Si legge solo una parte del testo', repro: 'Apri la pagina', cause: 'page.html:17', evidence: 'visto a schermo', ...overrides,
+  actual: 'Si legge solo una parte del testo', repro: 'Apri la pagina', cause: 'page.html:17', evidence: 'visto a schermo', verified: 'riaperta la pagina: il testo è ancora tagliato', ...overrides,
 });
 
 function check(...findings) {
@@ -72,7 +72,7 @@ test('--marks-until rifiuta un passo inesistente', () => {
 
 test('una nota con misure tecniche ferma la corsa prima di aprire il browser', () => {
   const flow = path.join(tempDir(), 'flow.mjs');
-  fs.writeFileSync(flow, "export default { url: 'about:blank', steps: [{ name: 'a', run: async ({ page, mark }) => { await mark(page.locator('body'), 'G1', { note: 'Testo a 2.74:1' }); } }] };");
+  fs.writeFileSync(flow, "export default { url: 'about:blank', steps: [{ name: 'a', run: async ({ page, mark }) => { await mark(page.locator('body'), 'G1', { note: 'Testo a 2.74:1', verify: async () => true }); } }] };");
   const result = run('run-flow.mjs', ['--flow', flow, '--out', path.join(tempDir(), 'run'), '--devices', 'desktop']);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /Testo a 2\.74:1/);
@@ -141,12 +141,49 @@ test('un expect senza confronto fa fallire il passo, uno completo no', () => {
 
 test('crea una panoramica con tutti i passi a metà scala', () => {
   const { report, stdout } = runFlowOn('desktop,mobile-webkit,tablet');
-  assert.equal(report.overviews.length, 1);
-  assert.ok(fs.existsSync(report.overviews[0]));
+  assert.ok(report.overviews.length >= 1);
+  assert.ok(report.overviews.every(file => fs.existsSync(file)));
   assert.ok(pngWidth(report.overviews[0]) <= 2430);
   assert.match(stdout, /Panoramica/);
 });
 
 test('--no-audit non crea la panoramica', () => {
   assert.deepEqual(runFlow('--no-audit').report.overviews, []);
+});
+
+const pngHeight = file => fs.readFileSync(file).readUInt32BE(20);
+
+function markRun(options) {
+  const dir = tempDir();
+  const flow = path.join(dir, 'flow.mjs');
+  const out = path.join(dir, 'run');
+  fs.writeFileSync(flow, `export default { url: ${JSON.stringify(new URL('./fixtures/page.html', import.meta.url).href)}, steps: [{ name: 'a', run: async ({ page, mark }) => { await mark(page.locator('h1'), 'G1', { ${options} }); } }] };`);
+  return { ...run('run-flow.mjs', ['--flow', flow, '--out', out, '--devices', 'desktop', '--marks-until', 'a']), proof: path.join(out, 'marks/G1-desktop.png') };
+}
+
+test('un mark senza verify ferma la corsa prima di aprire il browser', () => {
+  const result = markRun("note: 'Titolo coperto'");
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /verify/);
+});
+
+test('un difetto non confermato dalla seconda prova viene rifiutato dal report', () => {
+  const refuted = markRun("note: 'Titolo coperto', verify: async () => false");
+  assert.match(refuted.stdout, /NON CONFERMATO G1/);
+  assert.equal(check(finding({ proof: refuted.proof, look: 'Il titolo' })).status, 1);
+  const confirmed = markRun("note: 'Titolo coperto', verify: async () => true");
+  assert.equal(check(finding({ proof: confirmed.proof, look: 'Il titolo' })).status, 0);
+});
+
+test('ogni difetto dice come è stato riverificato', () => {
+  assert.equal(check(finding({ verified: undefined })).status, 1);
+  assert.equal(check({ rule: 'rifinitura', title: 'Icona spostata', where: 'desktop' }).status, 1);
+});
+
+test('la panoramica resta leggibile con cinque device', () => {
+  const { report } = runFlowOn('mobile-webkit,mobile-chromium,tablet,tablet-landscape,desktop');
+  for (const overview of report.overviews) {
+    assert.ok(pngWidth(overview) <= 2430);
+    assert.ok(pngHeight(overview) <= 1476, `altezza ${pngHeight(overview)}`);
+  }
 });

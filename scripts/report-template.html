@@ -129,7 +129,7 @@ function full(f) {
   return `<article class="card" id="${f.code}" data-id="${f.code}">${pick(f)}
     <div class="proof">${proof}${f.look ? `<div class="look">${esc(f.look)}</div>` : ""}</div>
     <div class="body">${head(f)}<h3>${esc(f.title)}</h3>
-      <dl class="kv"><dt>Dove</dt><dd>${esc(f.where)}</dd><dt>Atteso</dt><dd>${esc(f.expected)}</dd><dt>Ottenuto</dt><dd>${esc(f.actual)}</dd><dt>Riproduzione</dt><dd>${esc(f.repro)}</dd><dt>Causa</dt><dd><code>${esc(f.cause)}</code></dd>${f.technical ? `<dt>Dettagli tecnici</dt><dd>${esc(f.technical)}</dd>` : ""}</dl>
+      <dl class="kv"><dt>Dove</dt><dd>${esc(f.where)}</dd><dt>Atteso</dt><dd>${esc(f.expected)}</dd><dt>Ottenuto</dt><dd>${esc(f.actual)}</dd><dt>Riproduzione</dt><dd>${esc(f.repro)}</dd>${f.verified ? `<dt>Verificato</dt><dd>${esc(f.verified)}</dd>` : ""}<dt>Causa</dt><dd><code>${esc(f.cause)}</code></dd>${f.technical ? `<dt>Dettagli tecnici</dt><dd>${esc(f.technical)}</dd>` : ""}</dl>
       ${f.evidence ? `<div class="ev">${esc(f.evidence)}</div>` : ""}</div></article>`;
 }
 

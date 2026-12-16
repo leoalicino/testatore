@@ -9,6 +9,7 @@ import { notesWithMeasures } from './plain-language.mjs';
 import { summarize } from './summary.mjs';
 import { createStrictExpect } from './strict-expect.mjs';
 import { buildOverviews } from './overview.mjs';
+import { hasUnverifiedMarks, saveVerifications } from './verifications.mjs';
 
 const SKILL_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const PLAYWRIGHT_HOMES = [process.env.TESTATORE_PLAYWRIGHT, SKILL_DIR, path.join(os.homedir(), '.claude/tools/playwright')].filter(Boolean);
@@ -71,7 +72,12 @@ function parseArgs(argv) {
 }
 
 async function loadFlow({ flow: file, marksUntil }) {
-  const technicalNotes = notesWithMeasures(fs.readFileSync(file, 'utf8'));
+  const source = fs.readFileSync(file, 'utf8');
+  if (hasUnverifiedMarks(source)) {
+    console.error('Ogni mark deve avere verify: una funzione che riprova il difetto e restituisce true se c\'è ancora.');
+    process.exit(2);
+  }
+  const technicalNotes = notesWithMeasures(source);
   if (technicalNotes.length) {
     console.error(`Note con misure tecniche: ${technicalNotes.join(' | ')}\nScrivi cosa vede l'utente; le misure vanno in "technical".`);
     process.exit(2);
@@ -127,9 +133,10 @@ async function runDevice(deviceName, flow, { out, audit, marksUntil }) {
   page.on('response', r => r.status() >= 400 && failedRequests.push(`${r.status()} ${r.request().method()} ${r.url()}`));
 
   const result = { device: deviceName, steps: [], consoleErrors, failedRequests, hover: [], focus: null, marks: [] };
-  const mark = async (target, label, options) => {
+  const mark = async (target, label, { verify, ...options }) => {
+    const confirmed = (await verify()) === true;
     const { file, preview } = await markElement(page, target, label, path.join(out, 'marks', `${label}-${deviceName}.png`), options);
-    result.marks.push({ label, file, preview });
+    result.marks.push({ label, file, preview, confirmed });
     return file;
   };
   await page.goto(flow.url);
@@ -199,13 +206,8 @@ async function buildSheets(results, out) {
   return sheets;
 }
 
-async function buildOverviewImages(results, sheets, out) {
-  const isNarrow = r => findDevice(r.device).options.viewport.width < 1200;
-  const separate = results.filter(r => !sheets.length || !isNarrow(r));
-  const tiles = [
-    ...sheets.map(file => ({ title: `${path.basename(file, '.png')} · device stretti`, file })),
-    ...separate.flatMap(r => r.steps.map(s => ({ title: `${s.step} · ${r.device}`, file: s.screenshot }))),
-  ];
+async function buildOverviewImages(results, out) {
+  const tiles = results.flatMap(({ device, steps }) => steps.map(({ step, screenshot }) => ({ device, step, file: screenshot })));
   const browser = await chromium.launch();
   const overviews = await buildOverviews(browser, tiles, out);
   await browser.close();
@@ -217,7 +219,7 @@ fs.mkdirSync(args.out, { recursive: true });
 const flow = await loadFlow(args);
 const results = await Promise.all(args.devices.map(deviceName => runDevice(deviceName, flow, args)));
 const sheets = args.marksUntil ? [] : await buildSheets(results, args.out);
-const overviews = args.audit && !args.marksUntil ? await buildOverviewImages(results, sheets, args.out) : [];
+const overviews = args.audit && !args.marksUntil ? await buildOverviewImages(results, args.out) : [];
 if (!args.marksUntil) fs.writeFileSync(path.join(args.out, 'report.json'), JSON.stringify({ flow: args.flow, url: flow.url, results, sheets, overviews }, null, 2));
 
 for (const r of results) {
@@ -226,7 +228,9 @@ for (const r of results) {
   console.log(`${r.device}: ${r.steps.length}/${flow.steps.length} passi, ${failed.length} falliti, ${issues} segnalazioni di layout, ${r.consoleErrors.length} errori console, ${r.failedRequests.length} richieste fallite${r.focus ? `, ${r.focus.length} elementi senza focus visibile` : ''}`);
   for (const s of failed) console.log(`  ${s.assertion ? 'ATTESA NON RISPETTATA' : 'INTERROTTO'} ${s.step}: ${s.error}`);
 }
-for (const m of results.flatMap(r => r.marks)) console.log(`Prova annotata ${m.label}: ${m.file} (da guardare: ${m.preview})`);
+const marks = results.flatMap(r => r.marks);
+saveVerifications(path.join(args.out, 'marks'), marks);
+for (const m of marks) console.log(`${m.confirmed ? 'Confermato' : 'NON CONFERMATO'} ${m.label}: il difetto ${m.confirmed ? 'si ripresenta' : 'non si ripresenta, va tolto o messo in unverified'}. Prova annotata ${m.label}: ${m.file} (da guardare: ${m.preview})`);
 const summary = args.marksUntil ? '' : summarize(results);
 if (summary) console.log(summary);
 if (!args.marksUntil) console.log(`Report: ${path.join(args.out, 'report.json')}`);
